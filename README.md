@@ -38,6 +38,19 @@ tutto presente, non serve installare dipendenze.
 
 L'app comparirà nel menu come **Cinnamon Theme Studio**.
 
+### Risoluzione problemi
+
+- Se durante l'installazione vedi `Could not parse file ".../code.desktop": Key file does not
+  start with a group`, si tratta di un file `.desktop` preesistente e corrotto nella tua
+  cartella `~/.local/share/applications` (tipicamente quello di VS Code): non è un problema
+  di Cinnamon Theme Studio e non impedisce l'installazione. Il nostro file viene validato
+  automaticamente dallo script.
+- `gtk-update-icon-cache: No theme index file` è solo un avviso: l'icona viene installata in
+  `~/.local/share/icons/hicolor/scalable/apps/` e viene trovata comunque da GTK; lo script
+  aggiorna la cache solo se esiste un `index.theme` locale.
+- Se il menu non mostra subito la voce, disconnettiti e rientra (o esegui
+  `update-desktop-database ~/.local/share/applications`).
+
 ## Uso
 
 1. Scegli i **Componenti**: per i componenti *Personalizzato* l'app genera i file; per gli
