@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import datetime
+import re
 
 from .spec import COLOR_ROLES, ThemeSpec, best_text_color, darken, lighten, mix, normalize_hex
 
 HEADER = "Generato da Cinnamon Theme Studio"
+
+PV_SCOPE = ".cts-pv-root"
 
 
 def _colors(spec: ThemeSpec) -> dict[str, str]:
@@ -251,6 +254,40 @@ def generate_cinnamon_css(spec: ThemeSpec, base_path: str | None = None) -> str:
     return "\n".join(lines)
 
 
+def scope_css_for_preview(css: str) -> str:
+    defined = re.findall(r"@define-color\s+([A-Za-z_][\w-]*)", css)
+    rename = {name: f"cts_{name}" for name in defined}
+    out: list[str] = []
+    for line in css.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("@define-color"):
+            m = re.match(r"@define-color\s+([A-Za-z_][\w-]*)\s+(.*?);\s*$", stripped)
+            if m:
+                out.append(f"@define-color {rename.get(m.group(1), m.group(1))} {m.group(2)};")
+                continue
+            out.append(line)
+            continue
+        if stripped.startswith("@"):
+            out.append(line)
+            continue
+        for name, new in rename.items():
+            line = re.sub(rf"@{re.escape(name)}\b", f"@{new}", line)
+        if "{" in stripped and not stripped.startswith("}"):
+            selector, rest = line.split("{", 1)
+            parts = [p.strip() for p in selector.split(",") if p.strip()]
+            scoped = []
+            for part in parts:
+                if part == PV_SCOPE:
+                    scoped.append(part)
+                elif part == "*":
+                    scoped.append(f"{PV_SCOPE}, {PV_SCOPE} *")
+                else:
+                    scoped.append(f"{PV_SCOPE} {part}")
+            line = ", ".join(scoped) + " {" + rest
+        out.append(line)
+    return "\n".join(out)
+
+
 def generate_preview_css(spec: ThemeSpec) -> str:
     c = _colors(spec)
     d = _derived(c)
@@ -262,7 +299,7 @@ def generate_preview_css(spec: ThemeSpec) -> str:
     lines = [gtk_css]
     lines += [
         "/* Regole dedicate all'anteprima */",
-        f".pv-root {{ background-color: {c['bg']}; padding: 16px; }}",
+        f"{PV_SCOPE} {{ background-color: {c['bg']}; padding: 16px; }}",
         f".pv-panel {{ background-color: {c['panel_bg']}; color: {c['panel_fg']}; border-radius: {r}px; padding: 4px 8px; }}",
         f".pv-pbtn {{ background-color: transparent; color: {c['panel_fg']}; border: none; border-radius: {r}px; padding: 4px 10px; }}",
         f".pv-pbtn:hover, .pv-pbtn.demo-hover {{ background-color: {c['accent']}; color: {d['accent_fg']}; }}",
@@ -284,7 +321,7 @@ def generate_preview_css(spec: ThemeSpec) -> str:
     for role in COLOR_ROLES:
         lines.append(f".pv-sw-{role.key} {{ background-color: {c[role.key]}; }}")
     lines.append("")
-    return "\n".join(lines)
+    return scope_css_for_preview("\n".join(lines))
 
 
 def _frame_geometry(spec: ThemeSpec) -> str:

@@ -75,7 +75,25 @@ class TestPreviewCss(unittest.TestCase):
         spec.base = "Material"
         css = generate_preview_css(spec)
         self.assertNotIn("@import", css)
-        self.assertIn("@define-color theme_bg_color", css)
+        self.assertIn("@define-color cts_theme_bg_color", css)
+
+    def test_preview_selectors_scoped_under_root(self):
+        spec = make_preset("scuro")
+        css = generate_preview_css(spec)
+        self.assertIn(".cts-pv-root {", css)
+        self.assertNotIn("@theme_bg_color", css)
+        for line in css.splitlines():
+            s = line.strip()
+            if s and not s.startswith("@") and not s.startswith("/*") and "{" in s:
+                selector = s.split("{", 1)[0]
+                for part in selector.split(","):
+                    p = part.strip()
+                    self.assertTrue(
+                        p == ".cts-pv-root" or p.startswith(".cts-pv-root "),
+                        f"selettore non scoped: {p!r} in {s!r}",
+                    )
+        self.assertIn(".cts-pv-root button:hover", css)
+        self.assertIn(".cts-pv-root, .cts-pv-root *", css)
 
 
 class TestMetacityXml(unittest.TestCase):

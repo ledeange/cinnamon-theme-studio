@@ -29,10 +29,15 @@ class PreviewPane(Gtk.Box):
         self.error_label.get_style_context().add_class("pv-error")
         self.error_label.hide()
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        root_ctx = self.root.get_style_context()
-        root_ctx.add_class("pv-root")
-        root_ctx.add_provider(self.base_provider, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 10)
-        root_ctx.add_provider(self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10)
+        self.root.get_style_context().add_class("cts-pv-root")
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, self.base_provider, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 10
+            )
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10
+            )
         self._icon_images: list[tuple[Gtk.Image, str]] = []
         self._swatches: dict[str, Gtk.Widget] = {}
         self._build()
@@ -186,10 +191,10 @@ class PreviewPane(Gtk.Box):
                 self.base_provider.load_from_path(str(base_css))
             else:
                 self.base_provider.load_from_data(b"")
-        except GLib.Error:
+        except Exception:
             try:
                 self.base_provider.load_from_data(b"")
-            except GLib.Error:
+            except Exception:
                 pass
 
     def update(
@@ -199,24 +204,31 @@ class PreviewPane(Gtk.Box):
         cursor_theme: str | None = None,
         base_dir: str | None = None,
     ) -> None:
-        self._load_base_css(base_dir)
-        css = generate_preview_css(spec)
         try:
+            self._load_base_css(base_dir)
+            css = generate_preview_css(spec)
             self.provider.load_from_data(css.encode("utf-8"))
             self.error_label.hide()
         except GLib.Error as err:
             self.error_label.set_text(f"Errore nel CSS generato: {err.message}")
             self.error_label.show()
-        settings = Gtk.Settings.get_default()
-        if settings is not None:
-            if icon_theme:
-                settings.set_property("gtk-icon-theme-name", icon_theme)
-            if cursor_theme:
-                settings.set_property("gtk-cursor-theme-name", cursor_theme)
-        size = spec.size("icon_size")
-        for img, name in self._icon_images:
-            img.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
-            img.set_pixel_size(size if name in PREVIEW_ICONS else 16)
-        for key, swatch in self._swatches.items():
-            role = next(r for r in COLOR_ROLES if r.key == key)
-            swatch.set_tooltip_text(f"{role.label}: {spec.color(key)}")
+        except Exception as err:
+            self.error_label.set_text(f"Errore nell'anteprima: {err}")
+            self.error_label.show()
+        try:
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                if icon_theme:
+                    settings.set_property("gtk-icon-theme-name", icon_theme)
+                if cursor_theme:
+                    settings.set_property("gtk-cursor-theme-name", cursor_theme)
+            size = spec.size("icon_size")
+            for img, name in self._icon_images:
+                img.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
+                img.set_pixel_size(size if name in PREVIEW_ICONS else 16)
+            for key, swatch in self._swatches.items():
+                role = next(r for r in COLOR_ROLES if r.key == key)
+                swatch.set_tooltip_text(f"{role.label}: {spec.color(key)}")
+        except Exception as err:
+            self.error_label.set_text(f"Errore nell'anteprima: {err}")
+            self.error_label.show()

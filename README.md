@@ -20,8 +20,11 @@ tutto presente, non serve installare dipendenze.
   del titolo, dimensione icone.
 - **Anteprima live**: a destra una mini-scrivania (pannello, menu, finestra con barra del
   titolo e pulsanti di chiusura, pulsanti in vari stati, campi, interruttori, barra di
-  avanzamento, icone del tema selezionato, palette) ridisegnata a ogni modifica. L'anteprima
-  usa un `CssProvider` limitato al riquadro, quindi non altera il tema dell'app stessa.
+  avanzamento, icone del tema selezionato, palette) ridisegnata a ogni modifica. Il CSS
+  dell'anteprima è registrato sullo schermo con selettori limitati al riquadro `.cts-pv-root`
+  e colori rinominati con prefisso `cts_`, quindi non altera il resto dell'app; se è
+  impostato un tema di base, il suo `gtk.css` viene caricato a priorità inferiore, così
+  l'anteprima mostra base + personalizzazioni.
 - **File generati**: vista in sola lettura di `cinnamon.css`, `gtk.css`, `metacity-theme-3.xml`,
   `metacity-theme-1.xml` e `index.theme`.
 - **Salva / Applica**: salva il tema in `~/.themes/<nome>/` e lo applica subito via gsettings
