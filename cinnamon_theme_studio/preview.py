@@ -223,11 +223,15 @@ class PreviewPane(Gtk.Box):
         icon_theme: str | None = None,
         cursor_theme: str | None = None,
         base_dir: str | None = None,
+        show_custom: bool = True,
     ) -> None:
         try:
             self._load_base_css(base_dir)
-            css = generate_preview_css(spec)
-            self.provider.load_from_data(css.encode("utf-8"))
+            if show_custom:
+                css = generate_preview_css(spec)
+                self.provider.load_from_data(css.encode("utf-8"))
+            else:
+                self.provider.load_from_data(b"")
             self.error_label.hide()
         except GLib.Error as err:
             self.error_label.set_text(f"Errore nel CSS generato: {err.message}")

@@ -93,9 +93,17 @@ class ThemeStudioApp(Gtk.Application):
 
         self.preview = PreviewPane()
         right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        right_header = Gtk.Label(label="Anteprima in tempo reale", halign=Gtk.Align.CENTER, margin=8)
+        right_header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, halign=Gtk.Align.CENTER, margin=8)
+        right_header = Gtk.Label(label="Anteprima in tempo reale:")
         right_header.get_style_context().add_class("dim-label")
-        right_box.pack_start(right_header, False, False, 0)
+        self.mode_combo = Gtk.ComboBoxText()
+        self.mode_combo.append("custom", "tema personalizzato (base + modifiche)")
+        self.mode_combo.append("base", "solo tema di base")
+        self.mode_combo.set_active(0)
+        self.mode_combo.connect("changed", lambda _c: self.refresh())
+        right_header_box.pack_start(right_header, False, False, 0)
+        right_header_box.pack_start(self.mode_combo, False, False, 0)
+        right_box.pack_start(right_header_box, False, False, 0)
         right_box.pack_start(self.preview, True, True, 0)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
@@ -125,11 +133,16 @@ class ThemeStudioApp(Gtk.Application):
         components = self.editor.selected_components() if self.editor else self.spec.components
         if self.preview is not None:
             base_dir = storage.resolve_base_path(self.spec) if self.spec.base else None
+            mode = self.mode_combo.get_active_id() if getattr(self, "mode_combo", None) else "custom"
+            show_custom = mode != "base"
+            if mode == "base" and not base_dir:
+                self._status("Nessun tema di base selezionato: l'anteprima mostra il tema di sistema.")
             self.preview.update(
                 self.spec,
                 icon_theme=components.get("icons") or None,
                 cursor_theme=components.get("cursor") or None,
                 base_dir=base_dir,
+                show_custom=show_custom,
             )
         if self.editor is not None:
             self.editor.refresh_css()

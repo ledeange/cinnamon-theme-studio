@@ -91,9 +91,12 @@ Sono la decorazione della finestra, gestita dal tema **metacity**:
   *testo del titolo* e *bordi*;
 
 Note:
-- L'anteprima ora include anche il `gtk.css` del **tema di base** (caricato dal suo percorso
-  reale), con le regole personalizzate sopra: quindi vedi base + modifiche. Il tema di base
-  non influenza la barra del titolo finta dell'anteprima, che resta quella generata dall'app.
+- L'anteprima include anche il `gtk.css` del **tema di base** (caricato dal suo percorso
+  reale), con le regole personalizzate sopra: di default vedi **base + modifiche** (le tue
+  regole hanno priorità e coprono la maggior parte delle proprietà, quindi il base si vede
+  solo dove non sovrascrivi). Dal menu a fianco di "Anteprima in tempo reale" puoi passare a
+  **solo tema di base** per ispezionarlo da solo. Nota: il guscio finto (pannello, menu,
+  barra del titolo) è sempre disegnato dalle regole dell'app, non dal tema di base.
 - Se come bordo finestra scegli un tema metacity esistente, l'anteprima non può mostrarlo
   (è un file XML, non CSS): verrà applicato al desktop reale da Cinnamon.
 - Su Cinnamon ≥ 5.4 i bordi finestra sono disegnati dal tema GTK (CSD): in quel caso i bottoni
