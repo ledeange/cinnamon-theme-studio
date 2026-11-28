@@ -58,6 +58,18 @@ def best_text_color(bg: str) -> str:
     return "#000000" if luminance(bg) > 0.45 else "#ffffff"
 
 
+def split_font_description(desc: str) -> tuple[str, str | None]:
+    parts = str(desc).strip().split()
+    size: str | None = None
+    if parts and re.fullmatch(r"\d+(\.\d+)?(pt|px)?", parts[-1]):
+        size = parts[-1]
+        if size.replace(".", "").isdigit():
+            size += "pt"
+        parts = parts[:-1]
+    family = " ".join(parts) if parts else "Sans"
+    return family, size
+
+
 @dataclass(frozen=True)
 class ColorRole:
     key: str
@@ -89,6 +101,9 @@ COLOR_ROLES: list[ColorRole] = [
     ColorRole("border", "Bordi"),
     ColorRole("button_bg", "Sfondo dei pulsanti"),
     ColorRole("button_fg", "Testo dei pulsanti"),
+    ColorRole("wbtn_bg", "Sfondo dei 3 bottoni finestra (– ▢ ✕)"),
+    ColorRole("wbtn_fg", "Simboli dei 3 bottoni finestra"),
+    ColorRole("wbtn_hover_bg", "Bottoni finestra in evidenza (salvo ✕)"),
     ColorRole("success", "Successo"),
     ColorRole("warning", "Avviso"),
     ColorRole("error", "Errore"),
@@ -105,6 +120,7 @@ SIZE_ROLES: list[SizeRole] = [
     SizeRole("padding", "Spazio interno di pulsanti e campi", 0, 24, 6),
     SizeRole("border_width", "Spessore dei bordi", 0, 8, 1),
     SizeRole("title_height", "Altezza della barra del titolo", 16, 48, 26),
+    SizeRole("wbtn_size", "Dimensione dei 3 bottoni finestra", 12, 32, 18),
     SizeRole("icon_size", "Dimensione delle icone nell'anteprima", 16, 64, 24),
 ]
 
@@ -132,6 +148,9 @@ LIGHT_COLORS: dict[str, str] = {
     "border": "#c9c7c4",
     "button_bg": "#ffffff",
     "button_fg": "#2e2e2e",
+    "wbtn_bg": "#ffffff",
+    "wbtn_fg": "#2e2e2e",
+    "wbtn_hover_bg": "#6da844",
     "success": "#3f9e4d",
     "warning": "#e08a00",
     "error": "#d64541",
@@ -153,6 +172,9 @@ DARK_COLORS: dict[str, str] = {
     "border": "#4a4a4a",
     "button_bg": "#3c3c3c",
     "button_fg": "#e8e8e8",
+    "wbtn_bg": "#3c3c3c",
+    "wbtn_fg": "#e8e8e8",
+    "wbtn_hover_bg": "#8bc34a",
     "success": "#4caf50",
     "warning": "#ff9800",
     "error": "#e57373",

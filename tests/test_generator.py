@@ -106,6 +106,27 @@ class TestPreviewCss(unittest.TestCase):
         )
         self.assertIn(f"color: {spec.color('accent_fg')};", hover_label_rule)
 
+    def test_preview_font_rules(self):
+        spec = make_preset("chiaro")
+        css = generate_preview_css(spec)
+        self.assertIn('font-family: "Ubuntu";', css)
+        self.assertIn("font-size: 10pt;", css)
+        self.assertIn('.cts-pv-root .pv-font-mono { font-family: "Ubuntu Mono"; font-size: 10pt; }', css)
+        spec.fonts["interface"] = "Noto Sans 12"
+        css = generate_preview_css(spec)
+        self.assertIn('font-family: "Noto Sans";', css)
+        self.assertIn("font-size: 12pt;", css)
+
+    def test_preview_window_buttons_use_own_roles(self):
+        spec = make_preset("chiaro")
+        css = generate_preview_css(spec)
+        wbtn_line = next(l for l in css.splitlines() if l.strip().startswith(".cts-pv-root .pv-wbtn {"))
+        self.assertIn(f"background-color: {spec.color('wbtn_bg')};", wbtn_line)
+        self.assertIn(f"color: {spec.color('wbtn_fg')};", wbtn_line)
+        self.assertIn(f"min-width: {spec.size('wbtn_size')}px;", wbtn_line)
+        hover_line = next(l for l in css.splitlines() if ".pv-wbtn:hover" in l)
+        self.assertIn(f"background-color: {spec.color('wbtn_hover_bg')};", hover_line)
+
 
 class TestMetacityXml(unittest.TestCase):
     def setUp(self):
@@ -120,6 +141,10 @@ class TestMetacityXml(unittest.TestCase):
         self.assertIsNotNone(root.find("frame_style_set"))
         title_height = root.find("frame_geometry").find("distance[@name='title_height']")
         self.assertEqual(title_height.get("value"), str(self.spec.size("title_height")))
+        button_width = root.find("frame_geometry").find("distance[@name='button_width']")
+        self.assertEqual(button_width.get("value"), str(self.spec.size("wbtn_size")))
+        close_normal = root.find(".//draw_ops[@name='btn_close_normal']")
+        self.assertIn(self.spec.color("wbtn_bg"), close_normal.find("rectangle").get("color"))
         title = root.find(".//piece[@position='title']/draw_ops/title")
         self.assertEqual(title.get("color"), self.spec.color("title_fg"))
         buttons = root.findall(".//button[@function='close']")

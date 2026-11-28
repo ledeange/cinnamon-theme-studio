@@ -15,7 +15,8 @@ tutto presente, non serve installare dipendenze.
   dall'app.
 - **Colori**: 18 ruoli colore (sfondo, testo, accento, selezione, pannello, barra del titolo,
   bordi, pulsanti, successo/avviso/errore…) con selettore colore e campo esadecimale.
-- **Font**: interfaccia, documenti e monospace.
+- **Font**: interfaccia, documenti e monospace (famiglia e dimensione; nell'anteprima sono
+  visibili su tutti i controlli e sulle due righe di prova "Documento" / "Monospace").
 - **Geometria**: raggio degli angoli, spazio interno, spessore dei bordi, altezza della barra
   del titolo, dimensione icone.
 - **Anteprima live**: a destra una mini-scrivania (pannello, menu, finestra con barra del
@@ -77,11 +78,14 @@ Sono la decorazione della finestra, gestita dal tema **metacity**:
 
 - in **Componenti → Bordi delle finestre** scegli un tema metacity già installato oppure
   *Personalizzato (generato da questa app)*;
-- se personalizzato, i bottoni vengono disegnati in `metacity-1/metacity-theme-3.xml` a
-  partire da **Colori** (barra del titolo, testo del titolo, bordi, pulsanti, colore
-  `Errore` per il tasto ✕ in evidenza) e da **Geometria → Altezza della barra del titolo**;
-- nell'**anteprima** sono i tre pulsanti `– ▢ ✕` nella barra del titolo della finestra di
-  esempio: cambiano subito quando modifichi quei colori.
+- se personalizzato, i bottoni vengono disegnati in `metacity-1/metacity-theme-3.xml` e
+  nell'anteprima sono i tre pulsanti `– ▢ ✕` nella barra del titolo della finestra finta.
+  Si personalizzano **separatamente** dagli altri pulsanti con i ruoli dedicati in
+  **Colori**: *Sfondo dei 3 bottoni finestra*, *Simboli dei 3 bottoni finestra*,
+  *Bottoni finestra in evidenza* (il tasto ✕ in evidenza usa il colore *Errore*), più
+  **Geometria → Dimensione dei 3 bottoni finestra**; a parte l'altezza della barra del
+  titolo (*Geometria → Altezza della barra del titolo*) e i colori di *barra del titolo*,
+  *testo del titolo* e *bordi*;
 
 Note:
 - L'anteprima ora include anche il `gtk.css` del **tema di base** (caricato dal suo percorso

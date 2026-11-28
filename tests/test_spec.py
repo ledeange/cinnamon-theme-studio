@@ -11,6 +11,7 @@ from cinnamon_theme_studio.spec import (
     make_preset,
     mix,
     normalize_hex,
+    split_font_description,
 )
 
 
@@ -40,6 +41,13 @@ class TestColorMath(unittest.TestCase):
     def test_best_text_color(self):
         self.assertEqual(best_text_color("#ffffff"), "#000000")
         self.assertEqual(best_text_color("#000000"), "#ffffff")
+
+    def test_split_font_description(self):
+        self.assertEqual(split_font_description("Ubuntu 10"), ("Ubuntu", "10pt"))
+        self.assertEqual(split_font_description("Ubuntu Mono 10.5"), ("Ubuntu Mono", "10.5pt"))
+        self.assertEqual(split_font_description("Noto Sans 11px"), ("Noto Sans", "11px"))
+        self.assertEqual(split_font_description("Sans"), ("Sans", None))
+        self.assertEqual(split_font_description("  "), ("Sans", None))
 
 
 class TestThemeSpec(unittest.TestCase):

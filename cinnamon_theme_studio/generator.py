@@ -3,7 +3,24 @@ from __future__ import annotations
 import datetime
 import re
 
-from .spec import COLOR_ROLES, ThemeSpec, best_text_color, darken, lighten, mix, normalize_hex
+from .spec import (
+    COLOR_ROLES,
+    ThemeSpec,
+    best_text_color,
+    darken,
+    lighten,
+    mix,
+    normalize_hex,
+    split_font_description,
+)
+
+
+def _font_rules(font: str) -> list[str]:
+    family, size = split_font_description(font)
+    rules = [f'  font-family: "{family}";']
+    if size:
+        rules.append(f"  font-size: {size};")
+    return rules
 
 HEADER = "Generato da Cinnamon Theme Studio"
 
@@ -83,7 +100,7 @@ def generate_gtk_css(spec: ThemeSpec, base_path: str | None = None) -> str:
     lines += [
         "",
         "* {",
-        f'  font-family: "{font.split()[0] if font else "Sans"}";',
+        *_font_rules(font),
         "}",
         "window, dialog, .background {",
         "  background-color: @theme_bg_color;",
@@ -179,7 +196,7 @@ def generate_cinnamon_css(spec: ThemeSpec, base_path: str | None = None) -> str:
         "",
         "stage {",
         "  color: @theme_fg_color;",
-        f'  font-family: "{font.split()[0] if font else "Sans"}";',
+        *_font_rules(font),
         "}",
         "#panel, .panel {",
         "  background-color: @theme_panel_bg;",
@@ -294,6 +311,11 @@ def generate_preview_css(spec: ThemeSpec) -> str:
     r = spec.size("radius")
     p = spec.size("padding")
     bw = spec.size("border_width")
+    ws = spec.size("wbtn_size")
+    doc_family, doc_size = split_font_description(spec.font("document"))
+    mono_family, mono_size = split_font_description(spec.font("monospace"))
+    doc_size_rule = f" font-size: {doc_size};" if doc_size else ""
+    mono_size_rule = f" font-size: {mono_size};" if mono_size else ""
     gtk_css = generate_gtk_css(spec)
     gtk_css = "\n".join(line for line in gtk_css.splitlines() if not line.lstrip().startswith("@import"))
     lines = [gtk_css]
@@ -313,9 +335,11 @@ def generate_preview_css(spec: ThemeSpec) -> str:
         f".pv-applet label {{ color: {c['panel_fg']}; }}",
         f".pv-menu-item label {{ color: {c['fg']}; }}",
         f".pv-menu-item.demo-hover label, .pv-menu-item:hover label {{ color: {d['accent_fg']}; }}",
-        f".pv-wbtn {{ background-color: {c['button_bg']}; color: {c['button_fg']}; border: {bw}px solid {c['border']}; border-radius: {r}px; padding: 2px 8px; }}",
-        f".pv-wbtn:hover, .pv-wbtn.demo-hover {{ background-color: {c['accent']}; color: {d['accent_fg']}; }}",
+        f".pv-wbtn {{ background-color: {c['wbtn_bg']}; color: {c['wbtn_fg']}; border: {bw}px solid {c['border']}; border-radius: {r}px; padding: 2px 8px; min-width: {ws}px; min-height: {ws}px; }}",
+        f".pv-wbtn:hover, .pv-wbtn.demo-hover {{ background-color: {c['wbtn_hover_bg']}; color: {d['accent_fg']}; }}",
         f".pv-wbtn.close:hover, .pv-wbtn.close.demo-hover {{ background-color: {c['error']}; color: #ffffff; }}",
+        f'.pv-font-doc {{ font-family: "{doc_family}";{doc_size_rule} }}',
+        f'.pv-font-mono {{ font-family: "{mono_family}";{mono_size_rule} }}',
         f"button.demo-hover {{ background-color: {d['button_hover']}; }}",
         f"button.demo-active {{ background-color: {d['button_active']}; color: {d['accent_fg']}; }}",
         f".pv-content {{ padding: 12px; }}",
@@ -331,7 +355,7 @@ def _frame_geometry(spec: ThemeSpec) -> str:
     c = _colors(spec)
     th = spec.size("title_height")
     bw = max(1, spec.size("border_width"))
-    btn = max(16, th - 8)
+    btn = spec.size("wbtn_size")
     rounded = "true" if spec.size("radius") > 0 else "false"
     return f"""  <frame_geometry name="normal" has_title="true" rounded_top_left="{rounded}" rounded_top_right="{rounded}" rounded_bottom_left="false" rounded_bottom_right="false">
     <distance name="left_width" value="{bw}"/>
@@ -352,9 +376,9 @@ def _draw_ops(spec: ThemeSpec) -> str:
     d = _derived(c)
     accent = c["accent"]
     accent_fg = d["accent_fg"]
-    btn_bg = c["button_bg"]
-    btn_fg = c["button_fg"]
-    btn_hover = d["button_hover"]
+    btn_bg = c["wbtn_bg"]
+    btn_fg = c["wbtn_fg"]
+    btn_hover = c["wbtn_hover_bg"]
     btn_active = d["button_active"]
     error = c["error"]
     title_bg = c["title_bg"]

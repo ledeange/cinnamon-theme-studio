@@ -112,6 +112,15 @@ class PreviewPane(Gtk.Box):
         heading.get_style_context().add_class("pv-title")
         content.pack_start(heading, False, False, 0)
 
+        fonts_row = self._box("pv-fonts", spacing=16)
+        doc_label = Gtk.Label(label="Documento: AaBbCc 0123", halign=Gtk.Align.START)
+        doc_label.get_style_context().add_class("pv-font-doc")
+        mono_label = Gtk.Label(label="Monospace: AaBbCc 0123", halign=Gtk.Align.START)
+        mono_label.get_style_context().add_class("pv-font-mono")
+        fonts_row.pack_start(doc_label, False, False, 0)
+        fonts_row.pack_start(mono_label, False, False, 0)
+        content.pack_start(fonts_row, False, False, 0)
+
         buttons = self._box("pv-buttons", spacing=6)
         normal = Gtk.Button(label="Normale")
         hover = Gtk.Button(label="In evidenza")
