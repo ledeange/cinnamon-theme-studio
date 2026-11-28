@@ -38,6 +38,20 @@ class TestStorage(unittest.TestCase):
             self.assertIn('@import url("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css");', css)
             self.assertIn('@import url("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css");', gtk)
 
+    def test_write_theme_base_sibling_uses_relative_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base_dir = root / "Mint-Y"
+            base_dir.mkdir()
+            spec = make_preset("chiaro", name="Tema Vicino")
+            spec.base = "Mint-Y"
+            fake = [ThemeInfo("Mint-Y", base_dir, {"gtk-3.0"})]
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=fake):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("../Mint-Y/gtk-3.0/gtk.css");', css)
+            self.assertNotIn("file://", css)
+
     def test_write_theme_base_unknown_keeps_relative_import(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

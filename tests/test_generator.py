@@ -2,12 +2,14 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from cinnamon_theme_studio.generator import (
+    PV_SCOPE,
     build_theme_files,
     generate_cinnamon_css,
     generate_gtk_css,
     generate_index_theme,
     generate_metacity_xml,
     generate_preview_css,
+    generate_shell_css,
 )
 from cinnamon_theme_studio.spec import COLOR_ROLES, ThemeSpec, make_preset
 
@@ -207,6 +209,23 @@ class TestIndexThemeAndFiles(unittest.TestCase):
         files = build_theme_files(spec, base_path="/usr/share/themes/Mint-Y")
         self.assertIn("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css", files["gtk-3.0/gtk.css"])
         self.assertIn("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css", files["cinnamon/cinnamon.css"])
+
+    def test_build_theme_files_with_relative_base(self):
+        spec = make_preset("chiaro")
+        spec.base = "Mint-Y"
+        files = build_theme_files(spec, base_rel="Mint-Y")
+        self.assertIn('@import url("../Mint-Y/gtk-3.0/gtk.css");', files["gtk-3.0/gtk.css"])
+        self.assertIn('@import url("../Mint-Y/cinnamon/cinnamon.css");', files["cinnamon/cinnamon.css"])
+
+    def test_shell_css_follows_base_colors(self):
+        css = generate_shell_css()
+        self.assertNotIn("@define-color", css)
+        self.assertIn(f"{PV_SCOPE} {{ background-color: @theme_bg_color;", css)
+        self.assertIn("@theme_selected_bg_color", css)
+        for line in css.splitlines():
+            s = line.strip()
+            if s and "{" in s:
+                self.assertTrue(s.startswith(PV_SCOPE), f"non scoped: {s!r}")
 
 
 if __name__ == "__main__":

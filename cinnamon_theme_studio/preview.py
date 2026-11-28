@@ -7,7 +7,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
-from .generator import generate_preview_css  # noqa: E402
+from .generator import generate_preview_css, generate_shell_css  # noqa: E402
 from .spec import COLOR_ROLES, ThemeSpec  # noqa: E402
 
 PREVIEW_ICONS = (
@@ -229,9 +229,9 @@ class PreviewPane(Gtk.Box):
             self._load_base_css(base_dir)
             if show_custom:
                 css = generate_preview_css(spec)
-                self.provider.load_from_data(css.encode("utf-8"))
             else:
-                self.provider.load_from_data(b"")
+                css = generate_shell_css()
+            self.provider.load_from_data(css.encode("utf-8"))
             self.error_label.hide()
         except GLib.Error as err:
             self.error_label.set_text(f"Errore nel CSS generato: {err.message}")

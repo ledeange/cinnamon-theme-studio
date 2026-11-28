@@ -116,11 +116,13 @@ Note:
 
 - Su Cinnamon ≥ 5.4 i bordi finestra sono disegnati dal tema GTK (CSD): la barra del titolo
   (`headerbar`) è comunque stilizzata dal `gtk.css` generato.
-- Se è impostato un **tema di base**, i CSS salvati iniziano con
-  `@import url("file:///percorso/reale/del/tema-base/...")` (risolto automaticamente nelle
-  cartelle dei temi di sistema e utente) e sovrascrivono solo le variabili `@define-color` e
-  le regole principali. L'anteprima non applica mai l'import del tema di base: usa solo le
-  regole generate dall'app.
+- Se è impostato un **tema di base**, i CSS salvati iniziano con un `@import` del base:
+  relativo (`../Base/...`) se il base è una cartella hermana in `~/.themes`, altrimenti
+  assoluto `file:///percorso/reale/...` (risolto automaticamente nelle cartelle dei temi di
+  sistema e utente). Poi sovrascrivono le variabili `@define-color` e le regole principali.
+- In modalità anteprima **solo tema di base**, anche il guscio finto (pannello, menu,
+  finestra) segue la palette del base tramite le variabili standard `@theme_bg_color` ecc.,
+  quindi un base scuro si vede correttamente scuro.
 
 ## Sviluppo e test
 

@@ -30,7 +30,12 @@ def resolve_base_path(spec: ThemeSpec) -> str | None:
 
 def write_theme(spec: ThemeSpec, root: Path | None = None) -> Path:
     target = theme_dir_for(spec, root)
-    files = build_theme_files(spec, base_path=resolve_base_path(spec))
+    base_path = resolve_base_path(spec)
+    base_rel: str | None = None
+    if base_path and spec.base and Path(base_path).parent == target.parent:
+        base_rel = spec.base
+        base_path = None
+    files = build_theme_files(spec, base_path=base_path, base_rel=base_rel)
     for rel, content in files.items():
         dest = target / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
