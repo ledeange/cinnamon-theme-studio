@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import configparser
+import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Callable
+
+from . import paths
 
 SCHEMAS: dict[str, tuple[str, str]] = {
     "cinnamon": ("org.cinnamon.theme", "name"),
@@ -89,6 +93,52 @@ def apply_components(
             cursor_theme=components.get("cursor", ""),
             font_name=font_name or "",
         )
+    return calls
+
+
+def gtk_settings_ini_path() -> Path:
+    config_home = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(config_home) / "gtk-3.0" / "settings.ini"
+
+
+def backup_file() -> Path:
+    return paths.config_dir() / "gsettings-backup.json"
+
+
+def save_backup(get_fn: Callable[[str, str], str | None] | None = None, ini_path: Path | None = None, dest: Path | None = None) -> Path:
+    ini = Path(ini_path) if ini_path is not None else gtk_settings_ini_path()
+    data = {
+        "values": current_settings(get_fn),
+        "settings_ini": ini.read_text(encoding="utf-8") if ini.is_file() else None,
+    }
+    out = Path(dest) if dest is not None else backup_file()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return out
+
+
+def load_backup(path: Path | None = None) -> dict | None:
+    p = Path(path) if path is not None else backup_file()
+    if not p.is_file():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def restore_backup(set_fn: Callable[[str, str, str], bool] | None = None, ini_path: Path | None = None, path: Path | None = None) -> list[tuple[str, str, str, bool]]:
+    data = load_backup(path)
+    if not data:
+        return []
+    values = dict(data.get("values") or {})
+    font_name = values.get("font") or None
+    calls = apply_components(values, font_name=font_name, settings_ini=None, set_fn=set_fn)
+    ini = Path(ini_path) if ini_path is not None else gtk_settings_ini_path()
+    ini_text = data.get("settings_ini")
+    if ini_text is not None:
+        ini.parent.mkdir(parents=True, exist_ok=True)
+        ini.write_text(ini_text, encoding="utf-8")
     return calls
 
 

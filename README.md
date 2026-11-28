@@ -65,7 +65,12 @@ L'app comparirà nel menu come **Cinnamon Theme Studio**.
 3. **Salva tema** scrive il tema in `~/.themes/<nome>/` (può essere scelto poi anche dalle
    Impostazioni dei temi di Cinnamon).
 4. **Applica** applica subito tema Cinnamon, GTK, bordi finestra, icone, cursore e font al
-   desktop. **Ripristina** ricarica le impostazioni attuali del desktop nell'editor.
+   desktop (Cinnamon applica il tema dal vivo, senza disconnettersi). Prima di ogni Applica
+   viene salvato un **backup** dei gsettings e di `~/.config/gtk-3.0/settings.ini`: il
+   pulsante **Annulla** li ripristina. **Ripristina** ricarica le impostazioni attuali del
+   desktop nell'editor.
+5. In **Componenti** il selettore **Variante** (Chiaro/Scuro) carica la palette chiara o
+   scura: con «Scuro» gli sfondi delle finestre dell'anteprima sono quasi neri.
 
 ### Da riga di comando (senza GUI)
 

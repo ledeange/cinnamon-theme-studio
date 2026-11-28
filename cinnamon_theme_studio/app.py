@@ -51,6 +51,9 @@ class ThemeStudioApp(Gtk.Application):
         btn_reset = Gtk.Button(label="Ripristina")
         btn_reset.set_tooltip_text("Ricarica le impostazioni attuali del desktop")
         btn_reset.connect("clicked", self.on_reset)
+        btn_undo = Gtk.Button(label="Annulla")
+        btn_undo.set_tooltip_text("Ripristina le impostazioni del desktop salvate prima dell'ultimo Applica")
+        btn_undo.connect("clicked", self.on_undo)
         btn_save = Gtk.Button(label="Salva tema")
         btn_save.set_tooltip_text("Salva il tema personalizzato in ~/.themes")
         btn_save.connect("clicked", self.on_save)
@@ -59,6 +62,7 @@ class ThemeStudioApp(Gtk.Application):
         btn_apply.set_tooltip_text("Applica il tema al desktop (gsettings)")
         btn_apply.connect("clicked", self.on_apply)
         header.pack_start(btn_reset)
+        header.pack_start(btn_undo)
         header.pack_end(btn_apply)
         header.pack_end(btn_save)
         win.set_titlebar(header)
@@ -183,6 +187,10 @@ class ThemeStudioApp(Gtk.Application):
         if errors:
             show_message(self.window, Gtk.MessageType.ERROR, "Impostazioni non valide", "\n".join(errors))
             return
+        try:
+            applier.save_backup()
+        except OSError as err:
+            self._status(f"Avviso: backup non riuscito ({err}); applico comunque.")
         components = dict(self.editor.selected_components())
         custom_used = any(v == CUSTOM for v in components.values())
         if custom_used:
@@ -210,6 +218,21 @@ class ThemeStudioApp(Gtk.Application):
         else:
             summary = "\n".join(f"{key} → {value}" for _, key, value, _ in calls)
             show_message(self.window, Gtk.MessageType.INFO, "Tema applicato", summary)
+        self.refresh()
+
+    def on_undo(self, _btn: Gtk.Button) -> None:
+        calls = applier.restore_backup()
+        if not calls:
+            self._status("Nessun backup da ripristinare.")
+            show_message(self.window, Gtk.MessageType.INFO, "Niente da annullare", "Non c'è un backup salvato: usa Applica prima.")
+            return
+        failed = [f"{key}" for _, key, _, ok in calls if not ok]
+        summary = "\n".join(f"{key} → {value}" for _, key, value, _ in calls)
+        if failed:
+            show_message(self.window, Gtk.MessageType.WARNING, "Ripristino parziale", "\n".join(failed))
+        else:
+            show_message(self.window, Gtk.MessageType.INFO, "Annullato", f"Impostazioni ripristinate:\n{summary}")
+        self._status("Impostazioni del desktop ripristinate (Annulla).")
         self.refresh()
 
     def on_reset(self, _btn: Gtk.Button) -> None:

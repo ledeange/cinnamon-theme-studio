@@ -188,20 +188,20 @@ LIGHT_COLORS: dict[str, str] = {
 }
 
 DARK_COLORS: dict[str, str] = {
-    "bg": "#2b2b2b",
-    "bg_alt": "#383838",
+    "bg": "#1e1e1e",
+    "bg_alt": "#2a2a2a",
     "fg": "#e8e8e8",
     "fg_disabled": "#8a8a8a",
     "accent": "#8bc34a",
     "accent_fg": "#202020",
     "selection_bg": "#8bc34a",
     "selection_fg": "#202020",
-    "panel_bg": "#232323",
+    "panel_bg": "#1a1a1a",
     "panel_fg": "#e8e8e8",
-    "title_bg": "#1e1e1e",
+    "title_bg": "#161616",
     "title_fg": "#f0f0f0",
-    "border": "#4a4a4a",
-    "button_bg": "#3c3c3c",
+    "border": "#3a3a3a",
+    "button_bg": "#333333",
     "button_fg": "#e8e8e8",
     "wbtn_bg": "#3c3c3c",
     "wbtn_fg": "#e8e8e8",
@@ -262,6 +262,13 @@ class ThemeSpec:
         if role:
             value = max(role.minimum, min(role.maximum, int(value)))
         return int(value)
+
+    def apply_variant(self, kind: str) -> None:
+        colors = DARK_COLORS if kind == "scuro" else LIGHT_COLORS
+        self.dark = kind == "scuro"
+        self.colors = dict(colors)
+        self.colors["accent_fg"] = best_text_color(colors["accent"])
+        self.colors["selection_fg"] = best_text_color(colors["selection_bg"])
 
     def slug(self) -> str:
         s = re.sub(r"[^a-z0-9]+", "-", self.name.strip().lower()).strip("-")

@@ -101,6 +101,17 @@ class TestThemeSpec(unittest.TestCase):
         clone = ThemeSpec.from_json(spec.to_json())
         self.assertEqual(clone.to_dict(), spec.to_dict())
 
+    def test_apply_variant(self):
+        spec = make_preset("chiaro", name="Test Variante")
+        self.assertFalse(spec.dark)
+        spec.apply_variant("scuro")
+        self.assertTrue(spec.dark)
+        self.assertEqual(spec.color("bg"), "#1e1e1e")
+        self.assertTrue(is_hex(spec.color("bg")))
+        spec.apply_variant("chiaro")
+        self.assertFalse(spec.dark)
+        self.assertEqual(spec.color("bg"), "#fafafa")
+
     def test_presets_have_distinct_accent_fg(self):
         light = make_preset("chiaro")
         dark = make_preset("scuro")

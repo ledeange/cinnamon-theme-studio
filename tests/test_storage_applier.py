@@ -119,6 +119,39 @@ class TestApplier(unittest.TestCase):
             self.assertTrue(parser.getboolean("Settings", "gtk-application-prefer-dark-theme"))
             self.assertEqual(parser.get("Settings", "gtk-theme-name"), "Tema")
 
+    def test_backup_restore_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ini = tmp_path / "settings.ini"
+            original_ini = "[Settings]\ngtk-theme-name=Mint-Y\ngtk-icon-theme-name=Mint-Y\n"
+            ini.write_text(original_ini, encoding="utf-8")
+            fake = {
+                ("org.cinnamon.desktop.interface", "gtk-theme"): "Mint-Y",
+                ("org.cinnamon.desktop.interface", "icon-theme"): "Mint-Y",
+                ("org.cinnamon.desktop.interface", "font-name"): "Ubuntu 10",
+                ("org.cinnamon.theme", "name"): "Mint-Y",
+            }
+            backup = applier.save_backup(
+                get_fn=lambda s, k: fake.get((s, k)), ini_path=ini, dest=tmp_path / "backup.json"
+            )
+            self.assertTrue(backup.is_file())
+            ini.write_text("[Settings]\ngtk-theme-name=tema-personalizzato\n", encoding="utf-8")
+            set_calls = []
+            calls = applier.restore_backup(
+                set_fn=lambda s, k, v: set_calls.append((s, k, v)) or True,
+                ini_path=ini,
+                path=backup,
+            )
+            self.assertIn(("org.cinnamon.desktop.interface", "gtk-theme", "Mint-Y"), set_calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "font-name", "Ubuntu 10"), set_calls)
+            self.assertIn(("org.cinnamon.theme", "name", "Mint-Y"), set_calls)
+            self.assertEqual(ini.read_text(encoding="utf-8"), original_ini)
+            self.assertTrue(all(ok for *_x, ok in calls))
+
+    def test_restore_without_backup_returns_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(applier.restore_backup(path=Path(tmp) / "nope.json"), [])
+
     def test_current_settings_with_fake_get(self):
         fake = {
             ("org.cinnamon.theme", "name"): "Mint-Y",
