@@ -149,7 +149,7 @@ class PreviewPane(Gtk.Box):
         scale.set_hexpand(True)
         content.pack_start(scale, False, False, 0)
 
-        scrollbar = Gtk.Scrollbar(
+        scrollbar = Gtk.Scrollbar.new(
             Gtk.Orientation.HORIZONTAL,
             Gtk.Adjustment(value=20, lower=0, upper=100, step_increment=1, page_increment=10, page_size=10),
         )
