@@ -95,6 +95,17 @@ class TestPreviewCss(unittest.TestCase):
         self.assertIn(".cts-pv-root button:hover", css)
         self.assertIn(".cts-pv-root, .cts-pv-root *", css)
 
+    def test_preview_title_and_selection_colors(self):
+        spec = make_preset("chiaro")
+        css = generate_preview_css(spec)
+        self.assertIn(f".cts-pv-root .pv-title {{ color: {spec.color('title_fg')};", css)
+        self.assertIn(".cts-pv-root *:selected, .cts-pv-root selection {", css)
+        self.assertIn("@cts_theme_selected_bg_color", css)
+        hover_label_rule = next(
+            l for l in css.splitlines() if ".pv-menu-item.demo-hover label" in l
+        )
+        self.assertIn(f"color: {spec.color('accent_fg')};", hover_label_rule)
+
 
 class TestMetacityXml(unittest.TestCase):
     def setUp(self):

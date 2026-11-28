@@ -133,6 +133,17 @@ class PreviewPane(Gtk.Box):
         entry.set_hexpand(True)
         content.pack_start(entry, False, False, 0)
 
+        sel_label = Gtk.Label(label="Selezione (riga selezionata):", halign=Gtk.Align.START)
+        content.pack_start(sel_label, False, False, 0)
+        store = Gtk.ListStore(str)
+        for name in ("Home", "Documenti", "Scaricati"):
+            store.append((name,))
+        tree = Gtk.TreeView(model=store)
+        tree.set_headers_visible(False)
+        tree.append_column(Gtk.TreeViewColumn("Nome", Gtk.CellRendererText(), text=0))
+        tree.get_selection().select_path(Gtk.TreePath.new_from_string("0"))
+        content.pack_start(tree, False, False, 0)
+
         toggles = self._box("pv-toggles", spacing=12)
         check = Gtk.CheckButton.new_with_label("Opzione attiva")
         check.set_active(True)
