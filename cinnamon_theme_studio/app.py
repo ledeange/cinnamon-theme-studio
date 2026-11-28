@@ -51,6 +51,9 @@ class ThemeStudioApp(Gtk.Application):
         btn_reset = Gtk.Button(label="Ripristina")
         btn_reset.set_tooltip_text("Ricarica le impostazioni attuali del desktop")
         btn_reset.connect("clicked", self.on_reset)
+        btn_undo = Gtk.Button(label="Annulla")
+        btn_undo.set_tooltip_text("Ripristina le impostazioni del desktop salvate prima dell'ultimo Applica")
+        btn_undo.connect("clicked", self.on_undo)
         btn_save = Gtk.Button(label="Salva tema")
         btn_save.set_tooltip_text("Salva il tema personalizzato in ~/.themes")
         btn_save.connect("clicked", self.on_save)
@@ -59,6 +62,7 @@ class ThemeStudioApp(Gtk.Application):
         btn_apply.set_tooltip_text("Applica il tema al desktop (gsettings)")
         btn_apply.connect("clicked", self.on_apply)
         header.pack_start(btn_reset)
+        header.pack_start(btn_undo)
         header.pack_end(btn_apply)
         header.pack_end(btn_save)
         win.set_titlebar(header)
@@ -93,9 +97,17 @@ class ThemeStudioApp(Gtk.Application):
 
         self.preview = PreviewPane()
         right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        right_header = Gtk.Label(label="Anteprima in tempo reale", halign=Gtk.Align.CENTER, margin=8)
+        right_header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, halign=Gtk.Align.CENTER, margin=8)
+        right_header = Gtk.Label(label="Anteprima in tempo reale:")
         right_header.get_style_context().add_class("dim-label")
-        right_box.pack_start(right_header, False, False, 0)
+        self.mode_combo = Gtk.ComboBoxText()
+        self.mode_combo.append("custom", "tema personalizzato (base + modifiche)")
+        self.mode_combo.append("base", "solo tema di base")
+        self.mode_combo.set_active(0)
+        self.mode_combo.connect("changed", lambda _c: self.refresh())
+        right_header_box.pack_start(right_header, False, False, 0)
+        right_header_box.pack_start(self.mode_combo, False, False, 0)
+        right_box.pack_start(right_header_box, False, False, 0)
         right_box.pack_start(self.preview, True, True, 0)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
@@ -124,13 +136,38 @@ class ThemeStudioApp(Gtk.Application):
             pass
         components = self.editor.selected_components() if self.editor else self.spec.components
         if self.preview is not None:
+            base_dir = storage.resolve_base_path(self.spec) if self.spec.base else None
+            mode = self.mode_combo.get_active_id() if getattr(self, "mode_combo", None) else "custom"
+            show_custom = mode != "base"
+            if mode == "base" and not base_dir:
+                self._status("Nessun tema di base selezionato: l'anteprima mostra il tema di sistema.")
             self.preview.update(
                 self.spec,
                 icon_theme=components.get("icons") or None,
                 cursor_theme=components.get("cursor") or None,
+                base_dir=base_dir,
+                show_custom=show_custom,
             )
         if self.editor is not None:
             self.editor.refresh_css()
+        self._check_font_installed()
+
+    def _check_font_installed(self) -> None:
+        try:
+            from gi.repository import PangoCairo
+
+            from .spec import parse_font_description
+
+            font_map = PangoCairo.font_map_get_default()
+            installed = {f.get_name().lower() for f in font_map.list_families()}
+            family, _size, _weight, _style = parse_font_description(self.spec.font("interface"))
+            if family.lower() not in installed:
+                self._status(
+                    f"Attenzione: il font «{family}» non è installato sul sistema; "
+                    "verrà sostituito da un font di ripiego."
+                )
+        except Exception:
+            pass
 
     def on_spec_changed(self) -> None:
         self.refresh()
@@ -150,6 +187,10 @@ class ThemeStudioApp(Gtk.Application):
         if errors:
             show_message(self.window, Gtk.MessageType.ERROR, "Impostazioni non valide", "\n".join(errors))
             return
+        try:
+            applier.save_backup()
+        except OSError as err:
+            self._status(f"Avviso: backup non riuscito ({err}); applico comunque.")
         components = dict(self.editor.selected_components())
         custom_used = any(v == CUSTOM for v in components.values())
         if custom_used:
@@ -177,6 +218,21 @@ class ThemeStudioApp(Gtk.Application):
         else:
             summary = "\n".join(f"{key} → {value}" for _, key, value, _ in calls)
             show_message(self.window, Gtk.MessageType.INFO, "Tema applicato", summary)
+        self.refresh()
+
+    def on_undo(self, _btn: Gtk.Button) -> None:
+        calls = applier.restore_backup()
+        if not calls:
+            self._status("Nessun backup da ripristinare.")
+            show_message(self.window, Gtk.MessageType.INFO, "Niente da annullare", "Non c'è un backup salvato: usa Applica prima.")
+            return
+        failed = [f"{key}" for _, key, _, ok in calls if not ok]
+        summary = "\n".join(f"{key} → {value}" for _, key, value, _ in calls)
+        if failed:
+            show_message(self.window, Gtk.MessageType.WARNING, "Ripristino parziale", "\n".join(failed))
+        else:
+            show_message(self.window, Gtk.MessageType.INFO, "Annullato", f"Impostazioni ripristinate:\n{summary}")
+        self._status("Impostazioni del desktop ripristinate (Annulla).")
         self.refresh()
 
     def on_reset(self, _btn: Gtk.Button) -> None:

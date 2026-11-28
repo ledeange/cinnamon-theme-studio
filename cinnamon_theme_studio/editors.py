@@ -61,6 +61,17 @@ class SpecEditor:
         grid = Gtk.Grid(column_spacing=12, row_spacing=10, margin=16)
         row = 0
 
+        grid.attach(Gtk.Label(label="Variante:", halign=Gtk.Align.END), 0, row, 1, 1)
+        variant = Gtk.ComboBoxText()
+        variant.append("chiaro", "Chiaro")
+        variant.append("scuro", "Scuro")
+        variant.set_active(1 if self.spec.dark else 0)
+        variant.set_tooltip_text("Carica la palette chiara o scura (sovrascrive i colori attuali)")
+        variant.connect("changed", self._on_variant)
+        variant.set_hexpand(True)
+        grid.attach(variant, 1, row, 1, 1)
+        row += 1
+
         grid.attach(Gtk.Label(label="Nome del tema:", halign=Gtk.Align.END), 0, row, 1, 1)
         name_entry = Gtk.Entry(text=self.spec.name)
         name_entry.set_hexpand(True)
@@ -114,6 +125,12 @@ class SpecEditor:
             self._component_combos[key] = (combo, options)
             row += 1
         return grid
+
+    def _on_variant(self, combo: Gtk.ComboBoxText) -> None:
+        kind = combo.get_active_id()
+        if kind:
+            self.spec.apply_variant(kind)
+            self._emit()
 
     def _set_component(self, key: str, value: str | None) -> None:
         if value is not None:

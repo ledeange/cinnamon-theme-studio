@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
-from .generator import generate_preview_css  # noqa: E402
+from .generator import generate_preview_css, generate_shell_css  # noqa: E402
 from .spec import COLOR_ROLES, ThemeSpec  # noqa: E402
 
 PREVIEW_ICONS = (
@@ -22,14 +24,20 @@ class PreviewPane(Gtk.Box):
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.provider = Gtk.CssProvider()
+        self.base_provider = Gtk.CssProvider()
         self.error_label = Gtk.Label(halign=Gtk.Align.CENTER, margin=6)
         self.error_label.get_style_context().add_class("pv-error")
         self.error_label.hide()
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        self.root.get_style_context().add_class("pv-root")
-        self.root.get_style_context().add_provider(
-            self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10
-        )
+        self.root.get_style_context().add_class("cts-pv-root")
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, self.base_provider, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 10
+            )
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10
+            )
         self._icon_images: list[tuple[Gtk.Image, str]] = []
         self._swatches: dict[str, Gtk.Widget] = {}
         self._build()
@@ -104,6 +112,15 @@ class PreviewPane(Gtk.Box):
         heading.get_style_context().add_class("pv-title")
         content.pack_start(heading, False, False, 0)
 
+        fonts_row = self._box("pv-fonts", spacing=16)
+        doc_label = Gtk.Label(label="Documento: AaBbCc 0123", halign=Gtk.Align.START)
+        doc_label.get_style_context().add_class("pv-font-doc")
+        mono_label = Gtk.Label(label="Monospace: AaBbCc 0123", halign=Gtk.Align.START)
+        mono_label.get_style_context().add_class("pv-font-mono")
+        fonts_row.pack_start(doc_label, False, False, 0)
+        fonts_row.pack_start(mono_label, False, False, 0)
+        content.pack_start(fonts_row, False, False, 0)
+
         buttons = self._box("pv-buttons", spacing=6)
         normal = Gtk.Button(label="Normale")
         hover = Gtk.Button(label="In evidenza")
@@ -124,6 +141,17 @@ class PreviewPane(Gtk.Box):
         entry.set_text("Testo di esempio")
         entry.set_hexpand(True)
         content.pack_start(entry, False, False, 0)
+
+        sel_label = Gtk.Label(label="Selezione (riga selezionata):", halign=Gtk.Align.START)
+        content.pack_start(sel_label, False, False, 0)
+        store = Gtk.ListStore(str)
+        for name in ("Home", "Documenti", "Scaricati"):
+            store.append((name,))
+        tree = Gtk.TreeView(model=store)
+        tree.set_headers_visible(False)
+        tree.append_column(Gtk.TreeViewColumn("Nome", Gtk.CellRendererText(), text=0))
+        tree.get_selection().select_path(Gtk.TreePath.new_from_string("0"))
+        content.pack_start(tree, False, False, 0)
 
         toggles = self._box("pv-toggles", spacing=12)
         check = Gtk.CheckButton.new_with_label("Opzione attiva")
@@ -149,7 +177,7 @@ class PreviewPane(Gtk.Box):
         scale.set_hexpand(True)
         content.pack_start(scale, False, False, 0)
 
-        scrollbar = Gtk.Scrollbar(
+        scrollbar = Gtk.Scrollbar.new(
             Gtk.Orientation.HORIZONTAL,
             Gtk.Adjustment(value=20, lower=0, upper=100, step_increment=1, page_increment=10, page_size=10),
         )
@@ -176,24 +204,56 @@ class PreviewPane(Gtk.Box):
         window.pack_start(content, False, False, 0)
         self.root.pack_start(window, False, False, 0)
 
-    def update(self, spec: ThemeSpec, icon_theme: str | None = None, cursor_theme: str | None = None) -> None:
-        css = generate_preview_css(spec)
+    def _load_base_css(self, base_dir: str | None) -> None:
         try:
+            base_css = Path(base_dir) / "gtk-3.0" / "gtk.css" if base_dir else None
+            if base_css is not None and base_css.is_file():
+                self.base_provider.load_from_path(str(base_css))
+            else:
+                self.base_provider.load_from_data(b"")
+        except Exception:
+            try:
+                self.base_provider.load_from_data(b"")
+            except Exception:
+                pass
+
+    def update(
+        self,
+        spec: ThemeSpec,
+        icon_theme: str | None = None,
+        cursor_theme: str | None = None,
+        base_dir: str | None = None,
+        show_custom: bool = True,
+    ) -> None:
+        try:
+            self._load_base_css(base_dir)
+            if show_custom:
+                css = generate_preview_css(spec)
+            else:
+                css = generate_shell_css()
             self.provider.load_from_data(css.encode("utf-8"))
             self.error_label.hide()
         except GLib.Error as err:
             self.error_label.set_text(f"Errore nel CSS generato: {err.message}")
             self.error_label.show()
-        settings = Gtk.Settings.get_default()
-        if settings is not None:
-            if icon_theme:
-                settings.set_property("gtk-icon-theme-name", icon_theme)
-            if cursor_theme:
-                settings.set_property("gtk-cursor-theme-name", cursor_theme)
-        size = spec.size("icon_size")
-        for img, name in self._icon_images:
-            img.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
-            img.set_pixel_size(size if name in PREVIEW_ICONS else 16)
-        for key, swatch in self._swatches.items():
-            role = next(r for r in COLOR_ROLES if r.key == key)
-            swatch.set_tooltip_text(f"{role.label}: {spec.color(key)}")
+        except Exception as err:
+            self.error_label.set_text(f"Errore nell'anteprima: {err}")
+            self.error_label.show()
+        try:
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                if icon_theme:
+                    settings.set_property("gtk-icon-theme-name", icon_theme)
+                if cursor_theme:
+                    settings.set_property("gtk-cursor-theme-name", cursor_theme)
+                settings.set_property("gtk-font-name", spec.font("interface"))
+            size = spec.size("icon_size")
+            for img, name in self._icon_images:
+                img.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
+                img.set_pixel_size(size if name in PREVIEW_ICONS else 16)
+            for key, swatch in self._swatches.items():
+                role = next(r for r in COLOR_ROLES if r.key == key)
+                swatch.set_tooltip_text(f"{role.label}: {spec.color(key)}")
+        except Exception as err:
+            self.error_label.set_text(f"Errore nell'anteprima: {err}")
+            self.error_label.show()

@@ -2,8 +2,10 @@ import configparser
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cinnamon_theme_studio import applier, storage
+from cinnamon_theme_studio.discovery import ThemeInfo
 from cinnamon_theme_studio.spec import ThemeSpec, make_preset
 
 
@@ -22,6 +24,43 @@ class TestStorage(unittest.TestCase):
             loaded = storage.load_spec(target)
             self.assertIsNotNone(loaded)
             self.assertEqual(loaded.to_dict(), spec.to_dict())
+
+    def test_write_theme_resolves_base_to_absolute_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = make_preset("chiaro", name="Tema Con Base")
+            spec.base = "Mint-Y"
+            fake = [ThemeInfo("Mint-Y", Path("/usr/share/themes/Mint-Y"), {"cinnamon", "gtk-3.0"})]
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=fake):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "cinnamon" / "cinnamon.css").read_text(encoding="utf-8")
+            gtk = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css");', css)
+            self.assertIn('@import url("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css");', gtk)
+
+    def test_write_theme_base_sibling_uses_relative_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base_dir = root / "Mint-Y"
+            base_dir.mkdir()
+            spec = make_preset("chiaro", name="Tema Vicino")
+            spec.base = "Mint-Y"
+            fake = [ThemeInfo("Mint-Y", base_dir, {"gtk-3.0"})]
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=fake):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("../Mint-Y/gtk-3.0/gtk.css");', css)
+            self.assertNotIn("file://", css)
+
+    def test_write_theme_base_unknown_keeps_relative_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = make_preset("chiaro", name="Tema Base Sconosciuta")
+            spec.base = "Tema-Inesistente"
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=[]):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("../Tema-Inesistente/gtk-3.0/gtk.css");', css)
 
     def test_list_user_themes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -79,6 +118,39 @@ class TestApplier(unittest.TestCase):
             parser.read(ini)
             self.assertTrue(parser.getboolean("Settings", "gtk-application-prefer-dark-theme"))
             self.assertEqual(parser.get("Settings", "gtk-theme-name"), "Tema")
+
+    def test_backup_restore_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ini = tmp_path / "settings.ini"
+            original_ini = "[Settings]\ngtk-theme-name=Mint-Y\ngtk-icon-theme-name=Mint-Y\n"
+            ini.write_text(original_ini, encoding="utf-8")
+            fake = {
+                ("org.cinnamon.desktop.interface", "gtk-theme"): "Mint-Y",
+                ("org.cinnamon.desktop.interface", "icon-theme"): "Mint-Y",
+                ("org.cinnamon.desktop.interface", "font-name"): "Ubuntu 10",
+                ("org.cinnamon.theme", "name"): "Mint-Y",
+            }
+            backup = applier.save_backup(
+                get_fn=lambda s, k: fake.get((s, k)), ini_path=ini, dest=tmp_path / "backup.json"
+            )
+            self.assertTrue(backup.is_file())
+            ini.write_text("[Settings]\ngtk-theme-name=tema-personalizzato\n", encoding="utf-8")
+            set_calls = []
+            calls = applier.restore_backup(
+                set_fn=lambda s, k, v: set_calls.append((s, k, v)) or True,
+                ini_path=ini,
+                path=backup,
+            )
+            self.assertIn(("org.cinnamon.desktop.interface", "gtk-theme", "Mint-Y"), set_calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "font-name", "Ubuntu 10"), set_calls)
+            self.assertIn(("org.cinnamon.theme", "name", "Mint-Y"), set_calls)
+            self.assertEqual(ini.read_text(encoding="utf-8"), original_ini)
+            self.assertTrue(all(ok for *_x, ok in calls))
+
+    def test_restore_without_backup_returns_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(applier.restore_backup(path=Path(tmp) / "nope.json"), [])
 
     def test_current_settings_with_fake_get(self):
         fake = {

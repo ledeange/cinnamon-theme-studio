@@ -11,6 +11,7 @@ from cinnamon_theme_studio.spec import (
     make_preset,
     mix,
     normalize_hex,
+    split_font_description,
 )
 
 
@@ -40,6 +41,29 @@ class TestColorMath(unittest.TestCase):
     def test_best_text_color(self):
         self.assertEqual(best_text_color("#ffffff"), "#000000")
         self.assertEqual(best_text_color("#000000"), "#ffffff")
+
+    def test_split_font_description(self):
+        self.assertEqual(split_font_description("Ubuntu 10"), ("Ubuntu", "10pt"))
+        self.assertEqual(split_font_description("Ubuntu Mono 10.5"), ("Ubuntu Mono", "10.5pt"))
+        self.assertEqual(split_font_description("Noto Sans 11px"), ("Noto Sans", "11px"))
+        self.assertEqual(split_font_description("Sans"), ("Sans", None))
+        self.assertEqual(split_font_description("  "), ("Sans", None))
+
+    def test_parse_font_description_with_style(self):
+        from cinnamon_theme_studio.spec import parse_font_description
+
+        self.assertEqual(
+            parse_font_description("Noto Serif Bold 12"),
+            ("Noto Serif", "12pt", "bold", None),
+        )
+        self.assertEqual(
+            parse_font_description("Ubuntu Italic 10"),
+            ("Ubuntu", "10pt", None, "italic"),
+        )
+        self.assertEqual(
+            parse_font_description("Cantarell 11"),
+            ("Cantarell", "11pt", None, None),
+        )
 
 
 class TestThemeSpec(unittest.TestCase):
@@ -76,6 +100,17 @@ class TestThemeSpec(unittest.TestCase):
         spec.components["icons"] = "Mint-Y"
         clone = ThemeSpec.from_json(spec.to_json())
         self.assertEqual(clone.to_dict(), spec.to_dict())
+
+    def test_apply_variant(self):
+        spec = make_preset("chiaro", name="Test Variante")
+        self.assertFalse(spec.dark)
+        spec.apply_variant("scuro")
+        self.assertTrue(spec.dark)
+        self.assertEqual(spec.color("bg"), "#1e1e1e")
+        self.assertTrue(is_hex(spec.color("bg")))
+        spec.apply_variant("chiaro")
+        self.assertFalse(spec.dark)
+        self.assertEqual(spec.color("bg"), "#fafafa")
 
     def test_presets_have_distinct_accent_fg(self):
         light = make_preset("chiaro")

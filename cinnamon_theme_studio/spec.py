@@ -58,6 +58,43 @@ def best_text_color(bg: str) -> str:
     return "#000000" if luminance(bg) > 0.45 else "#ffffff"
 
 
+_FONT_WEIGHTS = {
+    "thin": "100", "hairline": "100", "extralight": "200", "ultralight": "200",
+    "light": "300", "book": "400", "regular": "400", "normal": "400", "roman": "400",
+    "medium": "500", "semibold": "600", "demibold": "600", "bold": "bold",
+    "extrabold": "800", "ultrabold": "800", "black": "900", "heavy": "900", "ultra": "900",
+}
+
+
+def parse_font_description(desc: str) -> tuple[str, str | None, str | None, str | None]:
+    parts = str(desc).strip().split()
+    size: str | None = None
+    if parts and re.fullmatch(r"\d+(\.\d+)?(pt|px)?", parts[-1]):
+        size = parts[-1]
+        if size.replace(".", "").isdigit():
+            size += "pt"
+        parts = parts[:-1]
+    weight: str | None = None
+    style: str | None = None
+    while parts:
+        word = parts[-1].lower()
+        if word in ("italic", "oblique"):
+            style = word
+            parts.pop()
+        elif word in _FONT_WEIGHTS:
+            weight = _FONT_WEIGHTS[word]
+            parts.pop()
+        else:
+            break
+    family = " ".join(parts) if parts else "Sans"
+    return family, size, weight, style
+
+
+def split_font_description(desc: str) -> tuple[str, str | None]:
+    family, size, _weight, _style = parse_font_description(desc)
+    return family, size
+
+
 @dataclass(frozen=True)
 class ColorRole:
     key: str
@@ -89,6 +126,12 @@ COLOR_ROLES: list[ColorRole] = [
     ColorRole("border", "Bordi"),
     ColorRole("button_bg", "Sfondo dei pulsanti"),
     ColorRole("button_fg", "Testo dei pulsanti"),
+    ColorRole("wbtn_bg", "Sfondo dei 3 bottoni finestra (– ▢ ✕)"),
+    ColorRole("wbtn_fg", "Simboli dei 3 bottoni finestra"),
+    ColorRole("wbtn_hover_bg", "Bottoni finestra in evidenza (salvo ✕)"),
+    ColorRole("wbtn_close_bg", "Sfondo del tasto ✕ (chiudi)"),
+    ColorRole("wbtn_close_fg", "Simbolo ✕"),
+    ColorRole("wbtn_close_hover_bg", "Sfondo del tasto ✕ in evidenza"),
     ColorRole("success", "Successo"),
     ColorRole("warning", "Avviso"),
     ColorRole("error", "Errore"),
@@ -105,6 +148,7 @@ SIZE_ROLES: list[SizeRole] = [
     SizeRole("padding", "Spazio interno di pulsanti e campi", 0, 24, 6),
     SizeRole("border_width", "Spessore dei bordi", 0, 8, 1),
     SizeRole("title_height", "Altezza della barra del titolo", 16, 48, 26),
+    SizeRole("wbtn_size", "Dimensione dei 3 bottoni finestra", 12, 32, 18),
     SizeRole("icon_size", "Dimensione delle icone nell'anteprima", 16, 64, 24),
 ]
 
@@ -132,27 +176,39 @@ LIGHT_COLORS: dict[str, str] = {
     "border": "#c9c7c4",
     "button_bg": "#ffffff",
     "button_fg": "#2e2e2e",
+    "wbtn_bg": "#ffffff",
+    "wbtn_fg": "#2e2e2e",
+    "wbtn_hover_bg": "#6da844",
+    "wbtn_close_bg": "#ffffff",
+    "wbtn_close_fg": "#2e2e2e",
+    "wbtn_close_hover_bg": "#d64541",
     "success": "#3f9e4d",
     "warning": "#e08a00",
     "error": "#d64541",
 }
 
 DARK_COLORS: dict[str, str] = {
-    "bg": "#2b2b2b",
-    "bg_alt": "#383838",
+    "bg": "#1e1e1e",
+    "bg_alt": "#2a2a2a",
     "fg": "#e8e8e8",
     "fg_disabled": "#8a8a8a",
     "accent": "#8bc34a",
     "accent_fg": "#202020",
     "selection_bg": "#8bc34a",
     "selection_fg": "#202020",
-    "panel_bg": "#232323",
+    "panel_bg": "#1a1a1a",
     "panel_fg": "#e8e8e8",
-    "title_bg": "#1e1e1e",
+    "title_bg": "#161616",
     "title_fg": "#f0f0f0",
-    "border": "#4a4a4a",
-    "button_bg": "#3c3c3c",
+    "border": "#3a3a3a",
+    "button_bg": "#333333",
     "button_fg": "#e8e8e8",
+    "wbtn_bg": "#3c3c3c",
+    "wbtn_fg": "#e8e8e8",
+    "wbtn_hover_bg": "#8bc34a",
+    "wbtn_close_bg": "#3c3c3c",
+    "wbtn_close_fg": "#e8e8e8",
+    "wbtn_close_hover_bg": "#e57373",
     "success": "#4caf50",
     "warning": "#ff9800",
     "error": "#e57373",
@@ -206,6 +262,13 @@ class ThemeSpec:
         if role:
             value = max(role.minimum, min(role.maximum, int(value)))
         return int(value)
+
+    def apply_variant(self, kind: str) -> None:
+        colors = DARK_COLORS if kind == "scuro" else LIGHT_COLORS
+        self.dark = kind == "scuro"
+        self.colors = dict(colors)
+        self.colors["accent_fg"] = best_text_color(colors["accent"])
+        self.colors["selection_fg"] = best_text_color(colors["selection_bg"])
 
     def slug(self) -> str:
         s = re.sub(r"[^a-z0-9]+", "-", self.name.strip().lower()).strip("-")
