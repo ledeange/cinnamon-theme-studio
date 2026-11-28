@@ -116,6 +116,13 @@ class TestPreviewCss(unittest.TestCase):
         css = generate_preview_css(spec)
         self.assertIn('font-family: "Noto Sans";', css)
         self.assertIn("font-size: 12pt;", css)
+        spec.fonts["interface"] = "Noto Serif Bold Italic 14"
+        css = generate_preview_css(spec)
+        self.assertIn('font-family: "Noto Serif";', css)
+        self.assertIn("font-weight: bold;", css)
+        self.assertIn("font-style: italic;", css)
+        self.assertIn("font-size: 14pt;", css)
+        self.assertNotIn('"Noto Serif Bold Italic"', css)
 
     def test_preview_window_buttons_use_own_roles(self):
         spec = make_preset("chiaro")
@@ -126,6 +133,11 @@ class TestPreviewCss(unittest.TestCase):
         self.assertIn(f"min-width: {spec.size('wbtn_size')}px;", wbtn_line)
         hover_line = next(l for l in css.splitlines() if ".pv-wbtn:hover" in l)
         self.assertIn(f"background-color: {spec.color('wbtn_hover_bg')};", hover_line)
+        close_line = next(l for l in css.splitlines() if l.strip().startswith(".cts-pv-root .pv-wbtn.close {"))
+        self.assertIn(f"background-color: {spec.color('wbtn_close_bg')};", close_line)
+        self.assertIn(f"color: {spec.color('wbtn_close_fg')};", close_line)
+        close_hover = next(l for l in css.splitlines() if ".pv-wbtn.close:hover" in l)
+        self.assertIn(f"background-color: {spec.color('wbtn_close_hover_bg')};", close_hover)
 
 
 class TestMetacityXml(unittest.TestCase):
@@ -144,7 +156,9 @@ class TestMetacityXml(unittest.TestCase):
         button_width = root.find("frame_geometry").find("distance[@name='button_width']")
         self.assertEqual(button_width.get("value"), str(self.spec.size("wbtn_size")))
         close_normal = root.find(".//draw_ops[@name='btn_close_normal']")
-        self.assertIn(self.spec.color("wbtn_bg"), close_normal.find("rectangle").get("color"))
+        self.assertIn(self.spec.color("wbtn_close_bg"), close_normal.find("rectangle").get("color"))
+        close_prelight = root.find(".//draw_ops[@name='btn_close_prelight']")
+        self.assertIn(self.spec.color("wbtn_close_hover_bg"), close_prelight.find("rectangle").get("color"))
         title = root.find(".//piece[@position='title']/draw_ops/title")
         self.assertEqual(title.get("color"), self.spec.color("title_fg"))
         buttons = root.findall(".//button[@function='close']")

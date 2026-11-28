@@ -11,16 +11,33 @@ from .spec import (
     lighten,
     mix,
     normalize_hex,
+    parse_font_description,
     split_font_description,
 )
 
 
 def _font_rules(font: str) -> list[str]:
-    family, size = split_font_description(font)
+    family, size, weight, style = parse_font_description(font)
     rules = [f'  font-family: "{family}";']
+    if weight:
+        rules.append(f"  font-weight: {weight};")
+    if style:
+        rules.append(f"  font-style: {style};")
     if size:
         rules.append(f"  font-size: {size};")
     return rules
+
+
+def _font_decl(font: str) -> str:
+    family, size, weight, style = parse_font_description(font)
+    decl = f'font-family: "{family}";'
+    if weight:
+        decl += f" font-weight: {weight};"
+    if style:
+        decl += f" font-style: {style};"
+    if size:
+        decl += f" font-size: {size};"
+    return decl
 
 HEADER = "Generato da Cinnamon Theme Studio"
 
@@ -312,10 +329,8 @@ def generate_preview_css(spec: ThemeSpec) -> str:
     p = spec.size("padding")
     bw = spec.size("border_width")
     ws = spec.size("wbtn_size")
-    doc_family, doc_size = split_font_description(spec.font("document"))
-    mono_family, mono_size = split_font_description(spec.font("monospace"))
-    doc_size_rule = f" font-size: {doc_size};" if doc_size else ""
-    mono_size_rule = f" font-size: {mono_size};" if mono_size else ""
+    doc_decl = _font_decl(spec.font("document"))
+    mono_decl = _font_decl(spec.font("monospace"))
     gtk_css = generate_gtk_css(spec)
     gtk_css = "\n".join(line for line in gtk_css.splitlines() if not line.lstrip().startswith("@import"))
     lines = [gtk_css]
@@ -337,9 +352,10 @@ def generate_preview_css(spec: ThemeSpec) -> str:
         f".pv-menu-item.demo-hover label, .pv-menu-item:hover label {{ color: {d['accent_fg']}; }}",
         f".pv-wbtn {{ background-color: {c['wbtn_bg']}; color: {c['wbtn_fg']}; border: {bw}px solid {c['border']}; border-radius: {r}px; padding: 2px 8px; min-width: {ws}px; min-height: {ws}px; }}",
         f".pv-wbtn:hover, .pv-wbtn.demo-hover {{ background-color: {c['wbtn_hover_bg']}; color: {d['accent_fg']}; }}",
-        f".pv-wbtn.close:hover, .pv-wbtn.close.demo-hover {{ background-color: {c['error']}; color: #ffffff; }}",
-        f'.pv-font-doc {{ font-family: "{doc_family}";{doc_size_rule} }}',
-        f'.pv-font-mono {{ font-family: "{mono_family}";{mono_size_rule} }}',
+        f".pv-wbtn.close {{ background-color: {c['wbtn_close_bg']}; color: {c['wbtn_close_fg']}; }}",
+        f".pv-wbtn.close:hover, .pv-wbtn.close.demo-hover {{ background-color: {c['wbtn_close_hover_bg']}; color: #ffffff; }}",
+        f".pv-font-doc {{ {doc_decl} }}",
+        f".pv-font-mono {{ {mono_decl} }}",
         f"button.demo-hover {{ background-color: {d['button_hover']}; }}",
         f"button.demo-active {{ background-color: {d['button_active']}; color: {d['accent_fg']}; }}",
         f".pv-content {{ padding: 12px; }}",
@@ -411,8 +427,11 @@ def _draw_ops(spec: ThemeSpec) -> str:
         '<line width="2" color="SYMBOL" x1="width/2-5" y1="height/2+4" x2="width/2+5" y2="height/2+4"/>'
     )
 
-    def btn(name: str, symbol_tpl: str, hover_bg: str, hover_sym: str) -> str:
-        return f"""  <draw_ops name="btn_{name}_normal">{button_op(btn_bg, symbol_tpl, btn_fg)}</draw_ops>
+    def btn(name: str, symbol_tpl: str, hover_bg: str, hover_sym: str,
+            normal_bg: str | None = None, normal_sym: str | None = None) -> str:
+        normal_bg = normal_bg or btn_bg
+        normal_sym = normal_sym or btn_fg
+        return f"""  <draw_ops name="btn_{name}_normal">{button_op(normal_bg, symbol_tpl, normal_sym)}</draw_ops>
   <draw_ops name="btn_{name}_prelight">{button_op(hover_bg, symbol_tpl, hover_sym)}</draw_ops>
   <draw_ops name="btn_{name}_pressed">{button_op(btn_active, symbol_tpl, accent_fg)}</draw_ops>"""
 
@@ -423,7 +442,8 @@ def _draw_ops(spec: ThemeSpec) -> str:
         f'  <draw_ops name="frame_left"><rectangle x1="0" y1="0" x2="left_width" y2="height" color="{border}"/></draw_ops>',
         f'  <draw_ops name="frame_right"><rectangle x1="width - right_width" y1="0" x2="width" y2="height" color="{border}"/></draw_ops>',
         f'  <draw_ops name="frame_bottom"><rectangle x1="0" y1="height - bottom_height" x2="width" y2="height" color="{border}"/></draw_ops>',
-        btn("close", close_x, error, "#ffffff"),
+        btn("close", close_x, c["wbtn_close_hover_bg"], "#ffffff",
+            normal_bg=c["wbtn_close_bg"], normal_sym=c["wbtn_close_fg"]),
         btn("minimize", min_line, btn_hover, accent_fg),
         btn("maximize", max_square, btn_hover, accent_fg),
         btn("menu", menu_lines, btn_hover, accent_fg),

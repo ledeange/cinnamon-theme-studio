@@ -58,7 +58,15 @@ def best_text_color(bg: str) -> str:
     return "#000000" if luminance(bg) > 0.45 else "#ffffff"
 
 
-def split_font_description(desc: str) -> tuple[str, str | None]:
+_FONT_WEIGHTS = {
+    "thin": "100", "hairline": "100", "extralight": "200", "ultralight": "200",
+    "light": "300", "book": "400", "regular": "400", "normal": "400", "roman": "400",
+    "medium": "500", "semibold": "600", "demibold": "600", "bold": "bold",
+    "extrabold": "800", "ultrabold": "800", "black": "900", "heavy": "900", "ultra": "900",
+}
+
+
+def parse_font_description(desc: str) -> tuple[str, str | None, str | None, str | None]:
     parts = str(desc).strip().split()
     size: str | None = None
     if parts and re.fullmatch(r"\d+(\.\d+)?(pt|px)?", parts[-1]):
@@ -66,7 +74,24 @@ def split_font_description(desc: str) -> tuple[str, str | None]:
         if size.replace(".", "").isdigit():
             size += "pt"
         parts = parts[:-1]
+    weight: str | None = None
+    style: str | None = None
+    while parts:
+        word = parts[-1].lower()
+        if word in ("italic", "oblique"):
+            style = word
+            parts.pop()
+        elif word in _FONT_WEIGHTS:
+            weight = _FONT_WEIGHTS[word]
+            parts.pop()
+        else:
+            break
     family = " ".join(parts) if parts else "Sans"
+    return family, size, weight, style
+
+
+def split_font_description(desc: str) -> tuple[str, str | None]:
+    family, size, _weight, _style = parse_font_description(desc)
     return family, size
 
 
@@ -104,6 +129,9 @@ COLOR_ROLES: list[ColorRole] = [
     ColorRole("wbtn_bg", "Sfondo dei 3 bottoni finestra (– ▢ ✕)"),
     ColorRole("wbtn_fg", "Simboli dei 3 bottoni finestra"),
     ColorRole("wbtn_hover_bg", "Bottoni finestra in evidenza (salvo ✕)"),
+    ColorRole("wbtn_close_bg", "Sfondo del tasto ✕ (chiudi)"),
+    ColorRole("wbtn_close_fg", "Simbolo ✕"),
+    ColorRole("wbtn_close_hover_bg", "Sfondo del tasto ✕ in evidenza"),
     ColorRole("success", "Successo"),
     ColorRole("warning", "Avviso"),
     ColorRole("error", "Errore"),
@@ -151,6 +179,9 @@ LIGHT_COLORS: dict[str, str] = {
     "wbtn_bg": "#ffffff",
     "wbtn_fg": "#2e2e2e",
     "wbtn_hover_bg": "#6da844",
+    "wbtn_close_bg": "#ffffff",
+    "wbtn_close_fg": "#2e2e2e",
+    "wbtn_close_hover_bg": "#d64541",
     "success": "#3f9e4d",
     "warning": "#e08a00",
     "error": "#d64541",
@@ -175,6 +206,9 @@ DARK_COLORS: dict[str, str] = {
     "wbtn_bg": "#3c3c3c",
     "wbtn_fg": "#e8e8e8",
     "wbtn_hover_bg": "#8bc34a",
+    "wbtn_close_bg": "#3c3c3c",
+    "wbtn_close_fg": "#e8e8e8",
+    "wbtn_close_hover_bg": "#e57373",
     "success": "#4caf50",
     "warning": "#ff9800",
     "error": "#e57373",

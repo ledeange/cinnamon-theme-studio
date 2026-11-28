@@ -49,6 +49,22 @@ class TestColorMath(unittest.TestCase):
         self.assertEqual(split_font_description("Sans"), ("Sans", None))
         self.assertEqual(split_font_description("  "), ("Sans", None))
 
+    def test_parse_font_description_with_style(self):
+        from cinnamon_theme_studio.spec import parse_font_description
+
+        self.assertEqual(
+            parse_font_description("Noto Serif Bold 12"),
+            ("Noto Serif", "12pt", "bold", None),
+        )
+        self.assertEqual(
+            parse_font_description("Ubuntu Italic 10"),
+            ("Ubuntu", "10pt", None, "italic"),
+        )
+        self.assertEqual(
+            parse_font_description("Cantarell 11"),
+            ("Cantarell", "11pt", None, None),
+        )
+
 
 class TestThemeSpec(unittest.TestCase):
     def test_defaults_filled(self):

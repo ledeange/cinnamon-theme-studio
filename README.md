@@ -15,8 +15,10 @@ tutto presente, non serve installare dipendenze.
   dall'app.
 - **Colori**: 18 ruoli colore (sfondo, testo, accento, selezione, pannello, barra del titolo,
   bordi, pulsanti, successo/avviso/errore…) con selettore colore e campo esadecimale.
-- **Font**: interfaccia, documenti e monospace (famiglia e dimensione; nell'anteprima sono
-  visibili su tutti i controlli e sulle due righe di prova "Documento" / "Monospace").
+- **Font**: interfaccia, documenti e monospace (famiglia, stile, peso e dimensione;
+  nell'anteprima sono visibili su tutti i controlli e sulle due righe di prova
+  "Documento" / "Monospace"). Se scegli un font non installato sul sistema l'app lo
+  segnala nella barra di stato: Pango lo sostituirebbe silenziosamente con un altro font.
 - **Geometria**: raggio degli angoli, spazio interno, spessore dei bordi, altezza della barra
   del titolo, dimensione icone.
 - **Anteprima live**: a destra una mini-scrivania (pannello, menu, finestra con barra del
@@ -82,7 +84,8 @@ Sono la decorazione della finestra, gestita dal tema **metacity**:
   nell'anteprima sono i tre pulsanti `– ▢ ✕` nella barra del titolo della finestra finta.
   Si personalizzano **separatamente** dagli altri pulsanti con i ruoli dedicati in
   **Colori**: *Sfondo dei 3 bottoni finestra*, *Simboli dei 3 bottoni finestra*,
-  *Bottoni finestra in evidenza* (il tasto ✕ in evidenza usa il colore *Errore*), più
+  *Bottoni finestra in evidenza (salvo ✕)*, più i ruoli dedicati al tasto chiudi:
+  *Sfondo del tasto ✕*, *Simbolo ✕*, *Sfondo del tasto ✕ in evidenza*; e
   **Geometria → Dimensione dei 3 bottoni finestra**; a parte l'altezza della barra del
   titolo (*Geometria → Altezza della barra del titolo*) e i colori di *barra del titolo*,
   *testo del titolo* e *bordi*;

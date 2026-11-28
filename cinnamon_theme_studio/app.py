@@ -133,6 +133,24 @@ class ThemeStudioApp(Gtk.Application):
             )
         if self.editor is not None:
             self.editor.refresh_css()
+        self._check_font_installed()
+
+    def _check_font_installed(self) -> None:
+        try:
+            from gi.repository import PangoCairo
+
+            from .spec import parse_font_description
+
+            font_map = PangoCairo.font_map_get_default()
+            installed = {f.get_name().lower() for f in font_map.list_families()}
+            family, _size, _weight, _style = parse_font_description(self.spec.font("interface"))
+            if family.lower() not in installed:
+                self._status(
+                    f"Attenzione: il font «{family}» non è installato sul sistema; "
+                    "verrà sostituito da un font di ripiego."
+                )
+        except Exception:
+            pass
 
     def on_spec_changed(self) -> None:
         self.refresh()

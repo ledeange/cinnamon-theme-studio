@@ -242,6 +242,7 @@ class PreviewPane(Gtk.Box):
                     settings.set_property("gtk-icon-theme-name", icon_theme)
                 if cursor_theme:
                     settings.set_property("gtk-cursor-theme-name", cursor_theme)
+                settings.set_property("gtk-font-name", spec.font("interface"))
             size = spec.size("icon_size")
             for img, name in self._icon_images:
                 img.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
