@@ -82,9 +82,11 @@ cinnamon-theme-studio --export ~/.themes --preset scuro --name "Il-Mio-Tema"
 
 - Su Cinnamon ≥ 5.4 i bordi finestra sono disegnati dal tema GTK (CSD): la barra del titolo
   (`headerbar`) è comunque stilizzata dal `gtk.css` generato.
-- Se è impostato un **tema di base**, i CSS generati iniziano con
-  `@import url("../<base>/...")` e sovrascrivono solo le variabili `@define-color` e le
-  regole principali.
+- Se è impostato un **tema di base**, i CSS salvati iniziano con
+  `@import url("file:///percorso/reale/del/tema-base/...")` (risolto automaticamente nelle
+  cartelle dei temi di sistema e utente) e sovrascrivono solo le variabili `@define-color` e
+  le regole principali. L'anteprima non applica mai l'import del tema di base: usa solo le
+  regole generate dall'app.
 
 ## Sviluppo e test
 

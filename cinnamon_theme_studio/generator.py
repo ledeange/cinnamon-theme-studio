@@ -31,6 +31,14 @@ def _derived(c: dict[str, str]) -> dict[str, str]:
     return d
 
 
+def _import_line(spec: ThemeSpec, component: str, filename: str, base_path: str | None = None) -> str | None:
+    if not spec.base:
+        return None
+    if base_path:
+        return f'@import url("file://{base_path}/{component}/{filename}");'
+    return f'@import url("../{spec.base}/{component}/{filename}");'
+
+
 def _gtk_defines(spec: ThemeSpec, c: dict[str, str], d: dict[str, str]) -> list[str]:
     return [
         f"@define-color theme_bg_color {c['bg']};",
@@ -57,7 +65,7 @@ def _gtk_defines(spec: ThemeSpec, c: dict[str, str], d: dict[str, str]) -> list[
     ]
 
 
-def generate_gtk_css(spec: ThemeSpec) -> str:
+def generate_gtk_css(spec: ThemeSpec, base_path: str | None = None) -> str:
     c = _colors(spec)
     d = _derived(c)
     r = spec.size("radius")
@@ -65,8 +73,9 @@ def generate_gtk_css(spec: ThemeSpec) -> str:
     bw = spec.size("border_width")
     font = spec.font("interface")
     lines: list[str] = [f"/* {HEADER}: gtk-3.0/gtk.css */"]
-    if spec.base:
-        lines.append(f'@import url("../{spec.base}/gtk-3.0/gtk.css");')
+    import_line = _import_line(spec, "gtk-3.0", "gtk.css", base_path)
+    if import_line:
+        lines.append(import_line)
     lines += _gtk_defines(spec, c, d)
     lines += [
         "",
@@ -151,7 +160,7 @@ def generate_gtk_css(spec: ThemeSpec) -> str:
     return "\n".join(lines)
 
 
-def generate_cinnamon_css(spec: ThemeSpec) -> str:
+def generate_cinnamon_css(spec: ThemeSpec, base_path: str | None = None) -> str:
     c = _colors(spec)
     d = _derived(c)
     r = spec.size("radius")
@@ -159,8 +168,9 @@ def generate_cinnamon_css(spec: ThemeSpec) -> str:
     bw = spec.size("border_width")
     font = spec.font("interface")
     lines: list[str] = [f"/* {HEADER}: cinnamon/cinnamon.css */"]
-    if spec.base:
-        lines.append(f'@import url("../{spec.base}/cinnamon/cinnamon.css");')
+    import_line = _import_line(spec, "cinnamon", "cinnamon.css", base_path)
+    if import_line:
+        lines.append(import_line)
     lines += _gtk_defines(spec, c, d)
     lines += [
         "",
@@ -247,7 +257,9 @@ def generate_preview_css(spec: ThemeSpec) -> str:
     r = spec.size("radius")
     p = spec.size("padding")
     bw = spec.size("border_width")
-    lines = [generate_gtk_css(spec)]
+    gtk_css = generate_gtk_css(spec)
+    gtk_css = "\n".join(line for line in gtk_css.splitlines() if not line.lstrip().startswith("@import"))
+    lines = [gtk_css]
     lines += [
         "/* Regole dedicate all'anteprima */",
         f".pv-root {{ background-color: {c['bg']}; padding: 16px; }}",
@@ -459,11 +471,11 @@ def generate_index_theme(spec: ThemeSpec) -> str:
     )
 
 
-def build_theme_files(spec: ThemeSpec) -> dict[str, str]:
+def build_theme_files(spec: ThemeSpec, base_path: str | None = None) -> dict[str, str]:
     return {
         "index.theme": generate_index_theme(spec),
-        "cinnamon/cinnamon.css": generate_cinnamon_css(spec),
-        "gtk-3.0/gtk.css": generate_gtk_css(spec),
+        "cinnamon/cinnamon.css": generate_cinnamon_css(spec, base_path),
+        "gtk-3.0/gtk.css": generate_gtk_css(spec, base_path),
         "metacity-1/metacity-theme-3.xml": generate_metacity_xml(spec, version=3),
         "metacity-1/metacity-theme-1.xml": generate_metacity_xml(spec, version=1),
     }

@@ -2,8 +2,10 @@ import configparser
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cinnamon_theme_studio import applier, storage
+from cinnamon_theme_studio.discovery import ThemeInfo
 from cinnamon_theme_studio.spec import ThemeSpec, make_preset
 
 
@@ -22,6 +24,29 @@ class TestStorage(unittest.TestCase):
             loaded = storage.load_spec(target)
             self.assertIsNotNone(loaded)
             self.assertEqual(loaded.to_dict(), spec.to_dict())
+
+    def test_write_theme_resolves_base_to_absolute_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = make_preset("chiaro", name="Tema Con Base")
+            spec.base = "Mint-Y"
+            fake = [ThemeInfo("Mint-Y", Path("/usr/share/themes/Mint-Y"), {"cinnamon", "gtk-3.0"})]
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=fake):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "cinnamon" / "cinnamon.css").read_text(encoding="utf-8")
+            gtk = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css");', css)
+            self.assertIn('@import url("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css");', gtk)
+
+    def test_write_theme_base_unknown_keeps_relative_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = make_preset("chiaro", name="Tema Base Sconosciuta")
+            spec.base = "Tema-Inesistente"
+            with mock.patch.object(storage.discovery, "scan_themes", return_value=[]):
+                target = storage.write_theme(spec, root=root)
+            css = (target / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8")
+            self.assertIn('@import url("../Tema-Inesistente/gtk-3.0/gtk.css");', css)
 
     def test_list_user_themes(self):
         with tempfile.TemporaryDirectory() as tmp:

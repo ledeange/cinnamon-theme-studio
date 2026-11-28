@@ -37,6 +37,14 @@ class TestGtkCss(unittest.TestCase):
         plain = generate_gtk_css(make_preset("scuro"))
         self.assertNotIn("@import", plain)
 
+    def test_base_import_absolute_path(self):
+        spec = make_preset("scuro")
+        spec.base = "Mint-Y"
+        css = generate_gtk_css(spec, base_path="/usr/share/themes/Mint-Y")
+        self.assertIn('@import url("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css");', css)
+        cinn = generate_cinnamon_css(spec, base_path="/usr/share/themes/Mint-Y")
+        self.assertIn('@import url("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css");', cinn)
+
 
 class TestCinnamonCss(unittest.TestCase):
     def test_selectors(self):
@@ -61,6 +69,13 @@ class TestPreviewCss(unittest.TestCase):
         for role in COLOR_ROLES:
             self.assertIn(f".pv-sw-{role.key} {{ background-color: {spec.color(role.key)}; }}", css)
         self.assertIn("button:hover", css)
+
+    def test_preview_strips_import(self):
+        spec = make_preset("scuro")
+        spec.base = "Material"
+        css = generate_preview_css(spec)
+        self.assertNotIn("@import", css)
+        self.assertIn("@define-color theme_bg_color", css)
 
 
 class TestMetacityXml(unittest.TestCase):
@@ -117,6 +132,13 @@ class TestIndexThemeAndFiles(unittest.TestCase):
         )
         for content in files.values():
             self.assertTrue(content.strip())
+
+    def test_build_theme_files_with_base_path(self):
+        spec = make_preset("chiaro")
+        spec.base = "Mint-Y"
+        files = build_theme_files(spec, base_path="/usr/share/themes/Mint-Y")
+        self.assertIn("file:///usr/share/themes/Mint-Y/gtk-3.0/gtk.css", files["gtk-3.0/gtk.css"])
+        self.assertIn("file:///usr/share/themes/Mint-Y/cinnamon/cinnamon.css", files["cinnamon/cinnamon.css"])
 
 
 if __name__ == "__main__":

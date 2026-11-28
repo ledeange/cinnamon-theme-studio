@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import paths
+from . import discovery, paths
 from .generator import build_theme_files
 from .spec import ThemeSpec
 
@@ -19,9 +19,19 @@ def theme_dir_for(spec: ThemeSpec, root: Path | None = None) -> Path:
     return base / spec.slug()
 
 
+def resolve_base_path(spec: ThemeSpec) -> str | None:
+    if not spec.base:
+        return None
+    for theme in discovery.scan_themes():
+        if theme.name == spec.base:
+            return str(theme.path)
+    return None
+
+
 def write_theme(spec: ThemeSpec, root: Path | None = None) -> Path:
     target = theme_dir_for(spec, root)
-    for rel, content in build_theme_files(spec).items():
+    files = build_theme_files(spec, base_path=resolve_base_path(spec))
+    for rel, content in files.items():
         dest = target / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content, encoding="utf-8")
