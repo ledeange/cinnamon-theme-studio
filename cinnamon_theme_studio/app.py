@@ -124,10 +124,12 @@ class ThemeStudioApp(Gtk.Application):
             pass
         components = self.editor.selected_components() if self.editor else self.spec.components
         if self.preview is not None:
+            base_dir = storage.resolve_base_path(self.spec) if self.spec.base else None
             self.preview.update(
                 self.spec,
                 icon_theme=components.get("icons") or None,
                 cursor_theme=components.get("cursor") or None,
+                base_dir=base_dir,
             )
         if self.editor is not None:
             self.editor.refresh_css()

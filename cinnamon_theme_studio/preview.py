@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -22,14 +24,15 @@ class PreviewPane(Gtk.Box):
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.provider = Gtk.CssProvider()
+        self.base_provider = Gtk.CssProvider()
         self.error_label = Gtk.Label(halign=Gtk.Align.CENTER, margin=6)
         self.error_label.get_style_context().add_class("pv-error")
         self.error_label.hide()
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        self.root.get_style_context().add_class("pv-root")
-        self.root.get_style_context().add_provider(
-            self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10
-        )
+        root_ctx = self.root.get_style_context()
+        root_ctx.add_class("pv-root")
+        root_ctx.add_provider(self.base_provider, Gtk.STYLE_PROVIDER_PRIORITY_THEME + 10)
+        root_ctx.add_provider(self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10)
         self._icon_images: list[tuple[Gtk.Image, str]] = []
         self._swatches: dict[str, Gtk.Widget] = {}
         self._build()
@@ -176,7 +179,27 @@ class PreviewPane(Gtk.Box):
         window.pack_start(content, False, False, 0)
         self.root.pack_start(window, False, False, 0)
 
-    def update(self, spec: ThemeSpec, icon_theme: str | None = None, cursor_theme: str | None = None) -> None:
+    def _load_base_css(self, base_dir: str | None) -> None:
+        try:
+            base_css = Path(base_dir) / "gtk-3.0" / "gtk.css" if base_dir else None
+            if base_css is not None and base_css.is_file():
+                self.base_provider.load_from_path(str(base_css))
+            else:
+                self.base_provider.load_from_data(b"")
+        except GLib.Error:
+            try:
+                self.base_provider.load_from_data(b"")
+            except GLib.Error:
+                pass
+
+    def update(
+        self,
+        spec: ThemeSpec,
+        icon_theme: str | None = None,
+        cursor_theme: str | None = None,
+        base_dir: str | None = None,
+    ) -> None:
+        self._load_base_css(base_dir)
         css = generate_preview_css(spec)
         try:
             self.provider.load_from_data(css.encode("utf-8"))

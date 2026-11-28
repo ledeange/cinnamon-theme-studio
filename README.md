@@ -68,6 +68,27 @@ cinnamon-theme-studio --list                                  # elenca temi/icon
 cinnamon-theme-studio --export ~/.themes --preset scuro --name "Il-Mio-Tema"
 ```
 
+## I 3 bottoni della finestra (riduci / ingrandisci / chiudi)
+
+Sono la decorazione della finestra, gestita dal tema **metacity**:
+
+- in **Componenti → Bordi delle finestre** scegli un tema metacity già installato oppure
+  *Personalizzato (generato da questa app)*;
+- se personalizzato, i bottoni vengono disegnati in `metacity-1/metacity-theme-3.xml` a
+  partire da **Colori** (barra del titolo, testo del titolo, bordi, pulsanti, colore
+  `Errore` per il tasto ✕ in evidenza) e da **Geometria → Altezza della barra del titolo**;
+- nell'**anteprima** sono i tre pulsanti `– ▢ ✕` nella barra del titolo della finestra di
+  esempio: cambiano subito quando modifichi quei colori.
+
+Note:
+- L'anteprima ora include anche il `gtk.css` del **tema di base** (caricato dal suo percorso
+  reale), con le regole personalizzate sopra: quindi vedi base + modifiche. Il tema di base
+  non influenza la barra del titolo finta dell'anteprima, che resta quella generata dall'app.
+- Se come bordo finestra scegli un tema metacity esistente, l'anteprima non può mostrarlo
+  (è un file XML, non CSS): verrà applicato al desktop reale da Cinnamon.
+- Su Cinnamon ≥ 5.4 i bordi finestra sono disegnati dal tema GTK (CSD): in quel caso i bottoni
+  seguono le regole `headerbar`/`button` del `gtk.css` generato.
+
 ## Struttura del tema generato
 
 ```
