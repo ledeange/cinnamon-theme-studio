@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Cinnamon Theme Studio
+GenericName=Configuratore temi
+Comment=Personalizza colori, font, icone, pulsanti e bordi delle finestre di Cinnamon con anteprima
+Exec=cinnamon-theme-studio
+Icon=cinnamon-theme-studio
+Type=Application
+Categories=Settings;DesktopSettings;
+Keywords=tema;theme;cinnamon;mint;colori;icone;finestre;
+StartupNotify=true

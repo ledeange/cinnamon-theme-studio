@@ -1,0 +1,123 @@
+import unittest
+import xml.etree.ElementTree as ET
+
+from cinnamon_theme_studio.generator import (
+    build_theme_files,
+    generate_cinnamon_css,
+    generate_gtk_css,
+    generate_index_theme,
+    generate_metacity_xml,
+    generate_preview_css,
+)
+from cinnamon_theme_studio.spec import COLOR_ROLES, ThemeSpec, make_preset
+
+
+class TestGtkCss(unittest.TestCase):
+    def setUp(self):
+        self.spec = make_preset("chiaro", name="Test")
+
+    def test_define_colors(self):
+        css = generate_gtk_css(self.spec)
+        self.assertIn(f"@define-color theme_bg_color {self.spec.color('bg')};", css)
+        self.assertIn(f"@define-color theme_accent {self.spec.color('accent')};", css)
+
+    def test_button_rules_and_sizes(self):
+        css = generate_gtk_css(self.spec)
+        self.assertIn("button:hover", css)
+        self.assertIn("button:disabled", css)
+        self.assertIn(f"border-radius: {self.spec.size('radius')}px;", css)
+        self.assertIn(f"padding: {self.spec.size('padding')}px", css)
+
+    def test_base_import(self):
+        spec = make_preset("scuro")
+        spec.base = "Mint-Y-Dark"
+        css = generate_gtk_css(spec)
+        self.assertIn('@import url("../Mint-Y-Dark/gtk-3.0/gtk.css");', css)
+        self.assertIn("@define-color", css.split("@import")[1])
+        plain = generate_gtk_css(make_preset("scuro"))
+        self.assertNotIn("@import", plain)
+
+
+class TestCinnamonCss(unittest.TestCase):
+    def test_selectors(self):
+        css = generate_cinnamon_css(make_preset("chiaro"))
+        for sel in ("#panel", ".panel-button", ".popup-menu-item", ".applet-box", ".button", ".tooltip"):
+            self.assertIn(sel, css)
+
+    def test_base_import(self):
+        spec = make_preset("chiaro")
+        spec.base = "Mint-Y"
+        css = generate_cinnamon_css(spec)
+        self.assertIn('@import url("../Mint-Y/cinnamon/cinnamon.css");', css)
+
+
+class TestPreviewCss(unittest.TestCase):
+    def test_extra_selectors_and_swatches(self):
+        spec = make_preset("scuro")
+        css = generate_preview_css(spec)
+        self.assertIn(".pv-titlebar", css)
+        self.assertIn(".pv-panel", css)
+        self.assertIn("button.demo-hover", css)
+        for role in COLOR_ROLES:
+            self.assertIn(f".pv-sw-{role.key} {{ background-color: {spec.color(role.key)}; }}", css)
+        self.assertIn("button:hover", css)
+
+
+class TestMetacityXml(unittest.TestCase):
+    def setUp(self):
+        self.spec = make_preset("scuro", name="Tema Metacity")
+
+    def test_v3_structure(self):
+        xml = generate_metacity_xml(self.spec, version=3)
+        root = ET.fromstring(xml)
+        self.assertEqual(root.tag, "metacity_theme")
+        self.assertEqual(root.get("version"), "3.0")
+        self.assertIsNotNone(root.find("frame_geometry"))
+        self.assertIsNotNone(root.find("frame_style_set"))
+        title_height = root.find("frame_geometry").find("distance[@name='title_height']")
+        self.assertEqual(title_height.get("value"), str(self.spec.size("title_height")))
+        title = root.find(".//piece[@position='title']/draw_ops/title")
+        self.assertEqual(title.get("color"), self.spec.color("title_fg"))
+        buttons = root.findall(".//button[@function='close']")
+        self.assertEqual({b.get("state") for b in buttons}, {"normal", "prelight", "pressed"})
+        frames = root.findall(".//window_frame[@name='normal']")
+        self.assertEqual({f.get("focused") for f in frames}, {"yes", "no"})
+
+    def test_v1_structure(self):
+        xml = generate_metacity_xml(self.spec, version=1)
+        root = ET.fromstring(xml)
+        self.assertIsNone(root.get("version"))
+        self.assertIsNotNone(root.find("frame_style"))
+        self.assertIsNotNone(root.find("window_frame[@name='normal']"))
+        self.assertIsNone(root.find("frame_style_set"))
+
+    def test_both_versions_wellformed(self):
+        for v in (1, 3):
+            ET.fromstring(generate_metacity_xml(self.spec, version=v))
+
+
+class TestIndexThemeAndFiles(unittest.TestCase):
+    def test_index_theme(self):
+        spec = make_preset("chiaro", name="Il Mio Tema")
+        text = generate_index_theme(spec)
+        self.assertIn("[X-Theme]", text)
+        self.assertIn("Name=Il Mio Tema", text)
+
+    def test_build_theme_files_keys(self):
+        files = build_theme_files(make_preset("chiaro"))
+        self.assertEqual(
+            set(files),
+            {
+                "index.theme",
+                "cinnamon/cinnamon.css",
+                "gtk-3.0/gtk.css",
+                "metacity-1/metacity-theme-3.xml",
+                "metacity-1/metacity-theme-1.xml",
+            },
+        )
+        for content in files.values():
+            self.assertTrue(content.strip())
+
+
+if __name__ == "__main__":
+    unittest.main()

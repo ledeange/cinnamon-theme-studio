@@ -1,0 +1,93 @@
+import configparser
+import tempfile
+import unittest
+from pathlib import Path
+
+from cinnamon_theme_studio import applier, storage
+from cinnamon_theme_studio.spec import ThemeSpec, make_preset
+
+
+class TestStorage(unittest.TestCase):
+    def test_write_and_reload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = make_preset("scuro", name="Tema Prova")
+            target = storage.write_theme(spec, root=root)
+            self.assertEqual(target, root / "tema-prova")
+            self.assertTrue((target / "cinnamon" / "cinnamon.css").is_file())
+            self.assertTrue((target / "gtk-3.0" / "gtk.css").is_file())
+            self.assertTrue((target / "metacity-1" / "metacity-theme-3.xml").is_file())
+            self.assertTrue((target / "metacity-1" / "metacity-theme-1.xml").is_file())
+            self.assertTrue((target / "index.theme").is_file())
+            loaded = storage.load_spec(target)
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded.to_dict(), spec.to_dict())
+
+    def test_list_user_themes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            storage.write_theme(make_preset("chiaro", name="Zeta"), root=root)
+            storage.write_theme(make_preset("chiaro", name="Alfa"), root=root)
+            (root / ".hidden").mkdir()
+            names = [p.name for p in storage.list_user_themes(root)]
+            self.assertEqual(names, ["alfa", "zeta"])
+
+
+class TestApplier(unittest.TestCase):
+    def test_apply_components_with_fake_backend(self):
+        calls = []
+        components = {
+            "cinnamon": "mio-tema",
+            "gtk": "mio-tema",
+            "metacity": "mio-tema",
+            "icons": "Mint-Y",
+            "cursor": "DMZ-White",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            ini = Path(tmp) / "gtk-3.0" / "settings.ini"
+            result = applier.apply_components(
+                components,
+                font_name="Ubuntu 10",
+                settings_ini=ini,
+                set_fn=lambda s, k, v: calls.append((s, k, v)) or True,
+            )
+            self.assertEqual(len(result), 6)
+            self.assertIn(("org.cinnamon.theme", "name", "mio-tema"), calls)
+            self.assertIn(("org.cinnamon.desktop.wm.preferences", "theme", "mio-tema"), calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "icon-theme", "Mint-Y"), calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "cursor-theme", "DMZ-White"), calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "gtk-theme", "mio-tema"), calls)
+            self.assertIn(("org.cinnamon.desktop.interface", "font-name", "Ubuntu 10"), calls)
+            parser = configparser.ConfigParser()
+            parser.read(ini)
+            self.assertEqual(parser.get("Settings", "gtk-theme-name"), "mio-tema")
+            self.assertEqual(parser.get("Settings", "gtk-icon-theme-name"), "Mint-Y")
+            self.assertEqual(parser.get("Settings", "gtk-cursor-theme-name"), "DMZ-White")
+            self.assertEqual(parser.get("Settings", "gtk-font-name"), "Ubuntu 10")
+
+    def test_apply_skips_empty_components(self):
+        calls = []
+        applier.apply_components({"icons": "Mint-Y"}, set_fn=lambda s, k, v: calls.append(v) or True)
+        self.assertEqual(calls, ["Mint-Y"])
+
+    def test_settings_ini_preserves_existing_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ini = Path(tmp) / "settings.ini"
+            ini.write_text("[Settings]\ngtk-application-prefer-dark-theme=true\n", encoding="utf-8")
+            applier.write_gtk_settings_ini(ini, "Tema", "Icone", "Cursore", "Ubuntu 10")
+            parser = configparser.ConfigParser()
+            parser.read(ini)
+            self.assertTrue(parser.getboolean("Settings", "gtk-application-prefer-dark-theme"))
+            self.assertEqual(parser.get("Settings", "gtk-theme-name"), "Tema")
+
+    def test_current_settings_with_fake_get(self):
+        fake = {
+            ("org.cinnamon.theme", "name"): "Mint-Y",
+            ("org.cinnamon.desktop.interface", "icon-theme"): "Mint-Y",
+        }
+        values = applier.current_settings(get_fn=lambda s, k: fake.get((s, k)))
+        self.assertEqual(values, {"cinnamon": "Mint-Y", "icons": "Mint-Y"})
+
+
+if __name__ == "__main__":
+    unittest.main()

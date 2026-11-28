@@ -1,0 +1,89 @@
+# Cinnamon Theme Studio
+
+Applicazione desktop per **Linux Mint Cinnamon** che permette di configurare tutti gli
+aspetti di un tema — **icone, pulsanti/controlli, bordi delle finestre, pannello e menu** —
+con **anteprima in tempo reale**, e di salvare/applicare il risultato.
+
+Scritta in Python 3 + GTK 3 (PyGObject), la stessa stack di Cinnamon: su Linux Mint è già
+tutto presente, non serve installare dipendenze.
+
+## Funzionalità
+
+- **Componenti del tema**: scelta di tema Cinnamon (pannello, menu, notifiche), tema GTK
+  (pulsanti, campi, applicazioni), bordi finestra (metacity) e temi icone/cursore già
+  installati; ogni componente può anche essere impostato su *Personalizzato*, cioè generato
+  dall'app.
+- **Colori**: 18 ruoli colore (sfondo, testo, accento, selezione, pannello, barra del titolo,
+  bordi, pulsanti, successo/avviso/errore…) con selettore colore e campo esadecimale.
+- **Font**: interfaccia, documenti e monospace.
+- **Geometria**: raggio degli angoli, spazio interno, spessore dei bordi, altezza della barra
+  del titolo, dimensione icone.
+- **Anteprima live**: a destra una mini-scrivania (pannello, menu, finestra con barra del
+  titolo e pulsanti di chiusura, pulsanti in vari stati, campi, interruttori, barra di
+  avanzamento, icone del tema selezionato, palette) ridisegnata a ogni modifica. L'anteprima
+  usa un `CssProvider` limitato al riquadro, quindi non altera il tema dell'app stessa.
+- **File generati**: vista in sola lettura di `cinnamon.css`, `gtk.css`, `metacity-theme-3.xml`,
+  `metacity-theme-1.xml` e `index.theme`.
+- **Salva / Applica**: salva il tema in `~/.themes/<nome>/` e lo applica subito via gsettings
+  (`org.cinnamon.theme`, `org.cinnamon.desktop.interface`, `org.cinnamon.desktop.wm.preferences`)
+  e `~/.config/gtk-3.0/settings.ini`.
+
+## Installazione
+
+```bash
+./install.sh                 # installa in ~/.local (bin, menu, icona)
+# oppure avvia direttamente dalla cartella del progetto:
+./cinnamon-theme-studio
+```
+
+L'app comparirà nel menu come **Cinnamon Theme Studio**.
+
+## Uso
+
+1. Scegli i **Componenti**: per i componenti *Personalizzato* l'app genera i file; per gli
+   altri usa i temi già presenti nel sistema.
+2. Modifica **Colori**, **Font** e **Geometria**: l'anteprima a destra si aggiorna subito.
+3. **Salva tema** scrive il tema in `~/.themes/<nome>/` (può essere scelto poi anche dalle
+   Impostazioni dei temi di Cinnamon).
+4. **Applica** applica subito tema Cinnamon, GTK, bordi finestra, icone, cursore e font al
+   desktop. **Ripristina** ricarica le impostazioni attuali del desktop nell'editor.
+
+### Da riga di comando (senza GUI)
+
+```bash
+cinnamon-theme-studio --list                                  # elenca temi/icone/cursori trovati
+cinnamon-theme-studio --export ~/.themes --preset scuro --name "Il-Mio-Tema"
+```
+
+## Struttura del tema generato
+
+```
+~/.themes/<nome-tema>/
+├── index.theme
+├── cinnamon/cinnamon.css            # pannello, menu, applet, notifiche, tooltip
+├── gtk-3.0/gtk.css                  # pulsanti, campi, menu, headerbar, selezioni...
+├── metacity-1/metacity-theme-3.xml  # bordi finestra (Cinnamon 3.8 – 5.2)
+├── metacity-1/metacity-theme-1.xml  # bordi finestra (formato legacy)
+└── cts-spec.json                    # specifica dell'app, per riaprire e modificare il tema
+```
+
+- Su Cinnamon ≥ 5.4 i bordi finestra sono disegnati dal tema GTK (CSD): la barra del titolo
+  (`headerbar`) è comunque stilizzata dal `gtk.css` generato.
+- Se è impostato un **tema di base**, i CSS generati iniziano con
+  `@import url("../<base>/...")` e sovrascrivono solo le variabili `@define-color` e le
+  regole principali.
+
+## Sviluppo e test
+
+I moduli non-GUI (scoperta temi, modello, generatore, salvataggio, gsettings) non dipendono da
+GTK e sono coperti da test unitari:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## Note di sicurezza
+
+- Il tema personalizzato viene scritto solo in `~/.themes/` (mai in `/usr/share/themes`):
+  è sufficiente cancellare la cartella `~/.themes/<nome>/` per eliminarlo.
+- L'applicazione modifica solo le chiavi gsettings del proprio utente elencate sopra.

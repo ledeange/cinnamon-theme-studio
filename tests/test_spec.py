@@ -1,0 +1,88 @@
+import unittest
+
+from cinnamon_theme_studio.spec import (
+    COLOR_ROLES,
+    SIZE_ROLES,
+    ThemeSpec,
+    best_text_color,
+    darken,
+    is_hex,
+    lighten,
+    make_preset,
+    mix,
+    normalize_hex,
+)
+
+
+class TestColorMath(unittest.TestCase):
+    def test_normalize_hex(self):
+        self.assertEqual(normalize_hex("#A1B2C3"), "#a1b2c3")
+        self.assertEqual(normalize_hex("a1b2c3"), "#a1b2c3")
+        with self.assertRaises(ValueError):
+            normalize_hex("#12345")
+        with self.assertRaises(ValueError):
+            normalize_hex("rosso")
+
+    def test_is_hex(self):
+        self.assertTrue(is_hex("#ffffff"))
+        self.assertFalse(is_hex("#fff"))
+        self.assertFalse(is_hex("nope"))
+
+    def test_mix_bounds(self):
+        self.assertEqual(mix("#000000", "#ffffff", 0.0), "#000000")
+        self.assertEqual(mix("#000000", "#ffffff", 1.0), "#ffffff")
+        self.assertEqual(mix("#000000", "#ffffff", 0.5), "#808080")
+
+    def test_lighten_darken(self):
+        self.assertEqual(lighten("#000000", 1.0), "#ffffff")
+        self.assertEqual(darken("#ffffff", 1.0), "#000000")
+
+    def test_best_text_color(self):
+        self.assertEqual(best_text_color("#ffffff"), "#000000")
+        self.assertEqual(best_text_color("#000000"), "#ffffff")
+
+
+class TestThemeSpec(unittest.TestCase):
+    def test_defaults_filled(self):
+        spec = ThemeSpec()
+        for role in COLOR_ROLES:
+            self.assertTrue(is_hex(spec.color(role.key)))
+        self.assertEqual(spec.size("radius"), 6)
+        self.assertIn("cinnamon", spec.components)
+
+    def test_size_clamped(self):
+        spec = ThemeSpec(sizes={"radius": 999})
+        role = next(r for r in SIZE_ROLES if r.key == "radius")
+        self.assertEqual(spec.size("radius"), role.maximum)
+
+    def test_slug(self):
+        self.assertEqual(ThemeSpec(name="Il Mio Tema!").slug(), "il-mio-tema")
+        self.assertEqual(ThemeSpec(name="---").slug(), "tema-personalizzato")
+        self.assertEqual(ThemeSpec(name="Tema_ accentuato 2024").slug(), "tema-accentuato-2024")
+
+    def test_validate_ok(self):
+        self.assertEqual(make_preset("chiaro").validate(), [])
+        self.assertEqual(make_preset("scuro").validate(), [])
+
+    def test_validate_errors(self):
+        spec = ThemeSpec(name=" ", colors={"bg": "rosso"}, sizes={"radius": 9999})
+        errors = spec.validate()
+        self.assertTrue(any("nome" in e for e in errors))
+        self.assertTrue(any("Sfondo delle finestre" in e for e in errors))
+        self.assertTrue(any("Raggio" in e for e in errors))
+
+    def test_json_roundtrip(self):
+        spec = make_preset("scuro", name="Tema Test")
+        spec.components["icons"] = "Mint-Y"
+        clone = ThemeSpec.from_json(spec.to_json())
+        self.assertEqual(clone.to_dict(), spec.to_dict())
+
+    def test_presets_have_distinct_accent_fg(self):
+        light = make_preset("chiaro")
+        dark = make_preset("scuro")
+        self.assertEqual(light.color("accent_fg"), best_text_color(light.color("accent")))
+        self.assertEqual(dark.color("accent_fg"), best_text_color(dark.color("accent")))
+
+
+if __name__ == "__main__":
+    unittest.main()
